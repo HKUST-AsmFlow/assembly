@@ -250,11 +250,20 @@ object ARMv7DataProcessingEncoder : ARMv7InstructionEncoder {
         instruction: ARMv7InstructionMixin,
         Rd: ARMv7InstructionOperand.Register,
         immediateNumber: Int
+    ) = encodeMovWide(instruction.conditionCode, instruction.baseMnemonic == "movt", Rd.register, immediateNumber)
+
+    /**
+     * Encodes MOVW (`top` = false) or MOVT (`top` = true) with a 16-bit immediate.
+     */
+    fun encodeMovWide(
+        condition: ARMv7InstructionConditionCode,
+        top: Boolean,
+        Rd: ARMv7Register,
+        imm16: Int
     ): Int {
-        val (imm4, imm12) = ARMv7Immediate.encode16bitImmediate(immediateNumber.toUInt())
-        val instruction = ((instruction.conditionCode.code shl 28) or (0b00110 shl 23) or ((instruction.baseMnemonic == "movt").toInt() shl 22)
-                or (0b00 shl 20) or (imm4 shl 16) or (Rd.register.getIDSafe() shl 12) or imm12)
-        return instruction
+        val (imm4, imm12) = ARMv7Immediate.encode16bitImmediate(imm16.toUInt())
+        return ((condition.code shl 28) or (0b00110 shl 23) or (top.toInt() shl 22)
+                or (0b00 shl 20) or (imm4 shl 16) or (Rd.getIDSafe() shl 12) or imm12)
     }
 
     /**

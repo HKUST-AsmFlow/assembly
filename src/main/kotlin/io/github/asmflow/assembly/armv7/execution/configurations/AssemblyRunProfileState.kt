@@ -9,6 +9,7 @@ import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.execution.runners.ProgramRunner
 import com.intellij.execution.ui.ConsoleViewContentType
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.psi.PsiManager
@@ -69,6 +70,12 @@ class AssemblyRunProfileState(
                         }
 
                         emulator.exitCode?.let { exitCode = it }
+                    } else {
+                        val messages = ApplicationManager.getApplication().runReadAction<List<String>> {
+                            result.unwrapErr().map { formatAssemblerError(scriptVirtualFile.name, it) }
+                        }
+                        messages.forEach { notifyTextAvailable(it, ProcessOutputTypes.STDERR) }
+                        exitCode = 1
                     }
                 }
             }
@@ -77,5 +84,14 @@ class AssemblyRunProfileState(
         processHandler.startNotify()
 
         return AssemblyExecutionResult(console, processHandler)
+    }
+
+    /**
+     * Formats an error as `file.arm:<line>: <message>`. Must be called inside a read action.
+     */
+    private fun formatAssemblerError(fileName: String, error: AssemblerError): String {
+        val element = error.element
+        val line = StringUtil.offsetToLineNumber(element.containingFile.text, element.textOffset) + 1
+        return "$fileName:$line: ${error.message}\n"
     }
 }

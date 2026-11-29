@@ -87,7 +87,7 @@ Operand ::= RegisterList | RegisterOperand | Label | Number | LiteralLoad {
   implements = "io.github.asmflow.assembly.armv7.psi.ARMv7OperandMixin"
 }
 
-LiteralLoad ::= EQUAL NumberLiteral {
+LiteralLoad ::= EQUAL (Sign? NumberLiteral | Label) {
   mixin = "io.github.asmflow.assembly.armv7.psi.impl.ARMv7LiteralLoadOperandMixinImpl"
   implements = "io.github.asmflow.assembly.armv7.psi.ARMv7OperandMixin"
 }

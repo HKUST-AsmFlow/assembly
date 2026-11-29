@@ -1,0 +1,61 @@
+.global main
+
+@ Phase 3: LDRB, STRB, LDRH, STRH, LDRSB, LDRSH, working on 8 bytes of stack.
+@ Each check adds 1 to r5 when it passes, and the program exits with r5.
+@
+@ Expected: exit code 9. A lower code means a check failed; count the `@ check n` lines to find it.
+@ To check the assembler errors, change the `ldrh r1, [sp, r3]` line to one of:
+@   ldrh r1, [sp, #256]       -> Offset 256 out of range for LDRH (must be 0-255).
+@   ldrh r1, [sp, r3, lsl #1] -> LDRH register offsets cannot be shifted.
+main:
+  mov r5, #0
+  sub sp, sp, #8
+
+  @ A byte with the top bit set: LDRB zero-extends, LDRSB sign-extends
+  mov r0, #0x80
+  strb r0, [sp]             @ e5cd0000
+  ldrb r1, [sp]             @ r1 = 0x00000080
+  cmp r1, #0x80
+  addeq r5, r5, #1          @ check 1
+  ldrsb r1, [sp]            @ e1dd10d0: r1 = 0xFFFFFF80 = -128
+  cmn r1, #128
+  addeq r5, r5, #1          @ check 2
+
+  @ The same for a halfword
+  movw r0, #0x8001
+  strh r0, [sp, #2]         @ e1cd00b2
+  ldrh r1, [sp, #2]         @ r1 = 0x00008001
+  cmp r1, r0
+  addeq r5, r5, #1          @ check 3
+  ldrsh r1, [sp, #2]        @ e1dd10f2: r1 = 0xFFFF8001
+  movw r2, #0x7FFE
+  mvn r2, r2                @ r2 = 0xFFFF8001
+  cmp r1, r2
+  addeq r5, r5, #1          @ check 4
+
+  @ Register offset (no shift allowed for halfwords)
+  mov r3, #2
+  ldrh r1, [sp, r3]         @ e19d10b3: r1 = 0x00008001
+  cmp r1, r0
+  addeq r5, r5, #1          @ check 5
+
+  @ Post-index, pre-index with writeback, and a negative offset
+  mov r4, sp
+  ldrb r1, [r4], #2         @ e4d41002: r1 = 0x80, then r4 = sp + 2
+  cmp r1, #0x80
+  addeq r5, r5, #1          @ check 6
+  strh r3, [r4, #2]!        @ e1e430b2: r4 = sp + 4, then stores 2 there
+  ldrsb r1, [r4, #-4]       @ e15410d4: the byte at sp again, r1 = -128
+  cmn r1, #128
+  addeq r5, r5, #1          @ check 7
+  sub r4, r4, sp
+  cmp r4, #4
+  addeq r5, r5, #1          @ check 8: both writebacks happened
+  ldrh r1, [sp, #4]
+  cmp r1, #2
+  addeq r5, r5, #1          @ check 9
+
+  add sp, sp, #8
+  mov r0, r5
+  mov r7, #1
+  svc #0                    @ exit(9)

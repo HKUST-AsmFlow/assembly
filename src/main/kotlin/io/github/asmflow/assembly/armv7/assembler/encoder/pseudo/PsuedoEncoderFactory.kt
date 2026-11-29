@@ -15,7 +15,7 @@ object PsuedoEncoderFactory {
         return when (mnemonic.lowercase()) {
             "adr" -> AdrEncoder(symbols)
             "adrl" -> AdrlEncoder(symbols)
-            "ldr" -> LdrPseudoEncoder
+            "ldr" -> LdrPseudoEncoder(symbols)
             else -> throw AssemblySyntaxException("No psuedo-encoder implemented for $mnemonic")
         }
     }

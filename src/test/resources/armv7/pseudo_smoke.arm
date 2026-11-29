@@ -1,0 +1,49 @@
+.global main
+
+@ Phase 4: the ADR and LDR = pseudo-instructions.
+@   adr Rd, label    -> add/sub Rd, pc, #offset
+@   ldr Rd, =value   -> movw Rd, #low16 + movt Rd, #high16
+@ Each check adds 1 to r5 when it passes, and the program exits with r5.
+@
+@ Expected: exit code 4.
+@ To check the assembler errors, change the `ldr r0, =value` line to one of:
+@   adr r0, value      -> ADR target value is ... bytes from PC, which is not encodable ...
+@   ldr r0, =nolabel   -> Label nolabel does not exist
+
+.data
+value:
+  .word #42
+
+.text
+main:
+  mov r5, #0
+
+  @ ADR: jump forward to `skip` through r0
+  adr r0, skip              @ e28f0004 (add r0, pc, #4)
+  mov pc, r0
+  mov r5, #100              @ skipped
+skip:
+  add r5, r5, #1            @ check 1
+
+  @ LDR =: a 32-bit constant
+  ldr r0, =0x12345678       @ e3050678 (movw), e3410234 (movt)
+  movw r1, #0x5678
+  movt r1, #0x1234
+  cmp r0, r1
+  addeq r5, r5, #1          @ check 2
+
+  @ LDR =: the address of a .data label
+  ldr r0, =value
+  ldr r1, [r0]
+  cmp r1, #42
+  addeq r5, r5, #1          @ check 3
+
+  @ ADR (backward this time) and LDR = agree on a label's address
+  adr r0, skip              @ e24f0038 (sub r0, pc, #56)
+  ldr r1, =skip
+  cmp r0, r1
+  addeq r5, r5, #1          @ check 4
+
+  mov r0, r5
+  mov r7, #1
+  svc #0                    @ exit(4)

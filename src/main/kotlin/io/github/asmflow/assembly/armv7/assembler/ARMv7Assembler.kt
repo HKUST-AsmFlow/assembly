@@ -34,8 +34,13 @@ class ARMv7Assembler(console: ConsoleView) : Assembler(console) {
         instruction: ARMv7Instruction,
         symbols: Map<String, UInt>
     ): ARMv7InstructionEncoder {
-        // TODO: Special-case LDR pseudoinstructions vs regular LDR instructions
-        return when (ARMv7InstructionDatabase.get(instruction.baseMnemonic).unwrap().format) {
+        // `ldr Rt, =value|label` is a pseudo-instruction, not a memory access
+        if (isLiteralLoad(instruction)) return PsuedoEncoderFactory.getEncoder("ldr", symbols)
+
+        val entry = ARMv7InstructionDatabase.get(instruction.baseMnemonic).unwrapOrThrow {
+            AssemblySyntaxException("Instruction ${instruction.text} is not supported by AsmFlow.")
+        }
+        return when (entry.format) {
             InstructionFormat.DATA_PROCESSING -> ARMv7DataProcessingEncoder
             InstructionFormat.BRANCH -> ARMv7BranchEncoder(symbols)
             InstructionFormat.BRANCH_EXCHANGE -> ARMv7BranchExchangeEncoder
@@ -44,6 +49,31 @@ class ARMv7Assembler(console: ConsoleView) : Assembler(console) {
             InstructionFormat.PSUEDO -> PsuedoEncoderFactory.getEncoder(instruction.baseMnemonic, symbols)
             else -> throw AssemblySyntaxException("Mnemonic for ${instruction.text} is invalid in the database.")
         }
+    }
+
+    /**
+     * Checks the parse tree only, so the first pass never evaluates the literal's value.
+     */
+    private fun isLiteralLoad(instruction: ARMv7Instruction): Boolean {
+        if (instruction.baseMnemonic != "ldr") return false
+        val operands = instruction.operands?.operandList ?: return false
+        return operands.getOrNull(1)?.literalLoad != null
+    }
+
+    /**
+     * [getEncoderFromInstruction], with a failure recorded in [errors] (tied to the instruction) instead of thrown.
+     */
+    private fun encoderOrError(
+        instruction: ARMv7Instruction,
+        symbols: Map<String, UInt>,
+        errors: MutableList<AssemblerError>
+    ): ARMv7InstructionEncoder? {
+        val result = resultOfException { getEncoderFromInstruction(instruction, symbols) }
+        if (result.isErr()) {
+            errors.add(AssemblerError(result.unwrapErr().message.orEmpty(), instruction))
+            return null
+        }
+        return result.unwrap()
     }
 
     /**
@@ -89,9 +119,8 @@ class ARMv7Assembler(console: ConsoleView) : Assembler(console) {
             )
         }
 
-        val hasWriteback = operands.operandList.any {
-            (it.operand as? ARMv7InstructionOperand.Register)?.writeBack == true
-        }
+        // Checks the parse tree only: evaluating `.operand` here would parse numbers outside the try below
+        val hasWriteback = operands.operandList.any { it.registerWithWriteback != null }
         if (hasWriteback && !ARMv7MemoryAccessEncoder.isBlockTransfer(instruction.baseMnemonic)) {
             return Err(
                 AssemblerError(
@@ -143,7 +172,8 @@ class ARMv7Assembler(console: ConsoleView) : Assembler(console) {
             return
         }
 
-        val encoder = getEncoderFromInstruction(instruction, mapOf())
+        // On an error, still count one word so later labels keep sensible addresses while errors are collected
+        val encoder = encoderOrError(instruction, mapOf(), errors)
         val words = if (encoder is ARMv7PseudoEncoder) encoder.expandsTo else 1
         ctx.advanceText(words)
     }
@@ -200,7 +230,11 @@ class ARMv7Assembler(console: ConsoleView) : Assembler(console) {
             return
         }
 
-        val encoder = getEncoderFromInstruction(instruction, symbols)
+        val encoder = encoderOrError(instruction, symbols, errors)
+        if (encoder == null) {
+            ctx.advanceText(1)
+            return
+        }
         val result = encodeInstruction(instruction, symbols, ctx.textOffsetWords)
 
         if (result.isErr()) {
