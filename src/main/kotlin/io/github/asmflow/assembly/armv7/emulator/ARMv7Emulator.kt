@@ -4,9 +4,11 @@ import com.intellij.openapi.project.Project
 import io.github.asmflow.assembly.armv7.assembler.AssembledProgram
 import io.github.asmflow.assembly.armv7.emulator.decoder.ARMv7BranchDecoder
 import io.github.asmflow.assembly.armv7.emulator.decoder.ARMv7ConditionCodeDecoder
+import io.github.asmflow.assembly.armv7.emulator.decoder.ARMv7MultiplyDecoder
 import io.github.asmflow.assembly.armv7.emulator.executor.ARMv7BranchExecutor
 import io.github.asmflow.assembly.armv7.emulator.executor.ARMv7DataProcessingExecutor
 import io.github.asmflow.assembly.armv7.emulator.executor.ARMv7MemoryExecutor
+import io.github.asmflow.assembly.armv7.emulator.executor.ARMv7MultiplyExecutor
 import io.github.asmflow.assembly.armv7.emulator.executor.ARMv7SupervisorCallExecutor
 
 class ARMv7Emulator(
@@ -46,10 +48,18 @@ class ARMv7Emulator(
                 // 0b010 -> Immediate-type
                 // 0b011 -> Register-type
                 // 0b100 -> LDM / STM
-                0b010, 0b011, 0b100 -> ARMv7MemoryExecutor(registers, memory).execute(instruction)
+                // SDIV / UDIV sit in the media space, which shares 0b011 with register-offset loads and stores
+                0b011 -> {
+                    if (ARMv7MultiplyDecoder.isMedia(instruction))
+                        ARMv7MultiplyExecutor(registers).executeDivide(instruction)
+                    else ARMv7MemoryExecutor(registers, memory).execute(instruction)
+                }
+                0b010, 0b100 -> ARMv7MemoryExecutor(registers, memory).execute(instruction)
                 0b000 -> {
+                    if (ARMv7MultiplyDecoder.isMultiply(instruction))
+                        ARMv7MultiplyExecutor(registers).executeMultiply(instruction)
                     // BX / BLX (register) sit in the TEQ opcode space with S = 0
-                    if (ARMv7BranchDecoder.isBranchRegister(instruction))
+                    else if (ARMv7BranchDecoder.isBranchRegister(instruction))
                         ARMv7BranchExecutor(registers).executeRegister(instruction)
                     // Annoyingly, MUL / SWP (from data) overlaps into the memory space
                     // We use this ugly expression to check for it
@@ -59,7 +69,11 @@ class ARMv7Emulator(
                         ARMv7MemoryExecutor(registers, memory).execute(instruction)
                     else ARMv7DataProcessingExecutor(registers).execute(instruction)
                 }
-                0b001 -> ARMv7DataProcessingExecutor(registers).execute(instruction)
+                0b001 -> {
+                    // NOP sits in the TEQ (immediate) opcode space with S = 0; it does nothing
+                    if (!isNop(instruction))
+                        ARMv7DataProcessingExecutor(registers).execute(instruction)
+                }
                 0b111 -> ARMv7SupervisorCallExecutor(registers, memory, host) { exitCode = it }.execute(instruction)
             }
 
@@ -73,6 +87,11 @@ class ARMv7Emulator(
         publisher.onRegisterStateChanged(registers)
         publisher.onMemoryStateChanged(memory)
     }
+
+    /**
+     * Whether [raw] is NOP (`cond 0011 0010 0000 1111 0000 0000 0000`), ignoring the condition.
+     */
+    private fun isNop(raw: Int): Boolean = (raw and 0x0FFFFFFF) == 0x0320F000
 
     override fun backward() {
         TODO("Not yet implemented")

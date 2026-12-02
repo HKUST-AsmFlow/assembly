@@ -44,8 +44,16 @@ object ARMv7Immediate {
     }
 
     fun encode12bitImmediate(input: UInt): Int {
-        val value = input
+        return find12bitImmediate(input) ?: throw AssemblySyntaxException(
+            "Value $input (0x${input.toString(16).uppercase()}) cannot be encoded. " +
+                    "Its active bits exceed the 8-bit window or cannot be aligned via an even-numbered rotation."
+        )
+    }
 
+    /**
+     * The 12-bit modified immediate (rot:imm8) for [value], or null if it cannot be encoded.
+     */
+    fun find12bitImmediate(value: UInt): Int? {
         // The formula is: value == imm8 ROR (rot * 2)
         // To solve for imm8, we reverse it: imm8 == value ROL (rot * 2)
         // We test all 16 possible even rotations (0, 2, 4 ... 30).
@@ -74,10 +82,7 @@ object ARMv7Immediate {
 
         // If we complete the loop, the '1' bits span more than 8 bits
         // or cannot be aligned to an even rotation boundary.
-        throw AssemblySyntaxException(
-            "Value $value (0x${value.toString(16).uppercase()}) cannot be encoded. " +
-                    "Its active bits exceed the 8-bit window or cannot be aligned via an even-numbered rotation."
-        )
+        return null
     }
 
     // returns (imm4, imm12)

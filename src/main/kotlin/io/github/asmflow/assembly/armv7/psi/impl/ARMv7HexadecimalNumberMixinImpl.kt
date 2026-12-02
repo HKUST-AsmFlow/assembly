@@ -7,5 +7,5 @@ import io.github.asmflow.assembly.armv7.util.removeFirstMatchingPrefix
 
 abstract class ARMv7HexadecimalNumberMixinImpl(node: ASTNode) : ASTWrapperPsiElement(node), ARMv7HexadecimalLiteral {
     override val value: Int
-        get() = text.removeFirstMatchingPrefix(listOf("0x", "0X", "x", "X")).toInt(16)
+        get() = text.removeFirstMatchingPrefix(listOf("0x", "0X", "x", "X")).toUInt(16).toInt() // 0x80000000 and above wrap to negative
 }

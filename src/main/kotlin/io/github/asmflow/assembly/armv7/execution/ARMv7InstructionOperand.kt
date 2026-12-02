@@ -5,7 +5,13 @@ import java.util.SortedSet
 
 sealed class ARMv7InstructionOperand {
     data class Label(val label: String) : ARMv7InstructionOperand()
-    data class LiteralLoad(val value: Int) : ARMv7InstructionOperand()
+    /**
+     * The `=value` or `=label` operand of the `ldr Rt, =...` pseudo-instruction.
+     */
+    sealed class LiteralLoad : ARMv7InstructionOperand() {
+        data class Value(val value: Int) : LiteralLoad()
+        data class Label(val label: String) : LiteralLoad()
+    }
     data class Number(val value: Int) : ARMv7InstructionOperand()
     data class Register(
         val register: ARMv7Register,
