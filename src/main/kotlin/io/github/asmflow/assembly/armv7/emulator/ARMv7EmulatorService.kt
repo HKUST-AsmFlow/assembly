@@ -5,14 +5,16 @@ import io.github.asmflow.assembly.armv7.assembler.AssembledProgram
 /**
  * Project-level owner of the ARMv7 emulator.
  *
- * Exactly one emulator service exists per project. It coordinates execution, cancellation and
- * (later) the shared state consumed by the register/memory tool windows and the debugger.
+ * Exactly one emulator service exists per project. It owns the machine, coordinates execution and
+ * cancellation, and publishes coalesced snapshots for the register/memory views and the debugger.
  */
 interface ARMv7EmulatorService {
     /**
-     * The emulator for the current or most recent run, or `null` before the first run.
+     * The machine owned by this project. It is reset when a run starts.
      */
-    val emulator: ARMv7Emulator?
+    val emulator: ARMv7Emulator
+
+    val status: EmulatorStatus
 
     /**
      * Runs [program] to completion on the calling thread and returns the program's exit code.
@@ -24,4 +26,14 @@ interface ARMv7EmulatorService {
      * Requests that the active run stops. Safe to call from any thread.
      */
     fun stop()
+
+    /**
+     * Updates the memory region captured in subsequent snapshots.
+     */
+    fun setMemoryWindow(base: Int, words: Int)
+
+    /**
+     * Captures the current state. Safe while the machine is paused or terminated.
+     */
+    fun snapshot(): EmulatorSnapshot
 }

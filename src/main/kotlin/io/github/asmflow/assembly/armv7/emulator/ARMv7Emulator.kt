@@ -1,6 +1,5 @@
 package io.github.asmflow.assembly.armv7.emulator
 
-import com.intellij.openapi.project.Project
 import io.github.asmflow.assembly.armv7.assembler.AssembledProgram
 import io.github.asmflow.assembly.armv7.emulator.decoder.ARMv7BranchDecoder
 import io.github.asmflow.assembly.armv7.emulator.decoder.ARMv7ConditionCodeDecoder
@@ -11,19 +10,27 @@ import io.github.asmflow.assembly.armv7.emulator.executor.ARMv7MemoryExecutor
 import io.github.asmflow.assembly.armv7.emulator.executor.ARMv7MultiplyExecutor
 import io.github.asmflow.assembly.armv7.emulator.executor.ARMv7SupervisorCallExecutor
 
+/**
+ * Pure ARMv7 machine: registers, memory and instruction execution.
+ *
+ * This class deliberately knows nothing about IntelliJ, the project, consoles or tool windows.
+ * A project service owns one instance and drives it; snapshots are the boundary to the UI.
+ */
 class ARMv7Emulator(
-    val project: Project,
-    program: AssembledProgram,
-    private val host: ARMv7SyscallHandler = ARMv7SyscallHandler.None,
+    private var host: ARMv7SyscallHandler = ARMv7SyscallHandler.None,
 ) : Emulator {
-    val publisher: EmulatorStateNotifier = project.messageBus.syncPublisher(EmulatorStateNotifier.EMULATOR_STATE_TOPIC)
-
-    val registers = ARMv7RegisterState().apply {
-        setPC(ARMv7AddressSpace.TEXT_BASE.addr.toInt())
-        setSP(ARMv7AddressSpace.STACK_TOP.addr.toInt())
-    }
-    val memory = ARMv7MemoryState(program.text, program.data)
+    val registers = ARMv7RegisterState()
+    val memory = ARMv7MemoryState()
     override val name = "armv7"
+
+    /**
+     * The exit code passed to the `exit` syscall, or null while the program is still running.
+     */
+    var exitCode: Int? = null
+        private set
+
+    private var supervisorCallExecutor =
+        ARMv7SupervisorCallExecutor(registers, memory, host) { exitCode = it }
 
     // Executors and decoders are stateless apart from the state objects they hold, so keep one of
     // each for the lifetime of the emulator instead of allocating them per instruction.
@@ -31,14 +38,35 @@ class ARMv7Emulator(
     private val dataProcessingExecutor = ARMv7DataProcessingExecutor(registers)
     private val memoryExecutor = ARMv7MemoryExecutor(registers, memory)
     private val multiplyExecutor = ARMv7MultiplyExecutor(registers)
-    private val supervisorCallExecutor =
-        ARMv7SupervisorCallExecutor(registers, memory, host) { exitCode = it }
+
+    init {
+        resetRegisters()
+    }
+
+    constructor(
+        program: AssembledProgram,
+        host: ARMv7SyscallHandler = ARMv7SyscallHandler.None,
+    ) : this(host) {
+        reset(program, host)
+    }
 
     /**
-     * The exit code passed to the `exit` syscall, or null while the program is still running.
+     * Loads [program] and resets the machine to its initial state.
      */
-    var exitCode: Int? = null
-        private set
+    fun reset(program: AssembledProgram, host: ARMv7SyscallHandler = this.host) {
+        this.host = host
+        exitCode = null
+        resetRegisters()
+        memory.loadProgram(program.text, program.data)
+        supervisorCallExecutor = ARMv7SupervisorCallExecutor(registers, memory, host) { exitCode = it }
+    }
+
+    private fun resetRegisters() {
+        registers.reset()
+        registers.setPC(ARMv7AddressSpace.TEXT_BASE.addr.toInt())
+        registers.setSP(ARMv7AddressSpace.STACK_TOP.addr.toInt())
+        registers.clearPCWritten()
+    }
 
     override val currentIdx: Int
         get() = ((registers.getPC().toUInt() - ARMv7AddressSpace.TEXT_BASE.addr) / 4u).toInt()
@@ -93,9 +121,32 @@ class ARMv7Emulator(
         } else {
             registers.setPC(currentPC + 4)
         }
+    }
 
-        publisher.onRegisterStateChanged(registers)
-        publisher.onMemoryStateChanged(memory)
+    /**
+     * Captures an immutable view of the machine. Must be called from the emulation thread when it
+     * is not in the middle of an instruction.
+     */
+    fun snapshot(
+        status: EmulatorStatus,
+        version: Long,
+        memoryWindow: MemoryWindow?,
+    ): EmulatorSnapshot {
+        val registerSnapshot = IntArray(16)
+        registers.copyRegistersInto(registerSnapshot)
+        val cpsr = registers.getCPSR()
+
+        return EmulatorSnapshot(
+            status = status,
+            registers = registerSnapshot,
+            flags = EmulatorFlags(cpsr.N, cpsr.Z, cpsr.C, cpsr.V),
+            pc = registers.getPC(),
+            exitCode = exitCode,
+            memory = memoryWindow?.let {
+                MemoryWindowSnapshot(it.base, memory.snapshotWords(it.base.toUInt(), it.words))
+            },
+            version = version,
+        )
     }
 
     /**

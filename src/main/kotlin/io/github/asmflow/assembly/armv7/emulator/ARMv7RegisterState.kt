@@ -12,6 +12,19 @@ class ARMv7RegisterState {
     var pcWritten = false
         private set
 
+    fun reset() {
+        registerFile.fill(0)
+        cpsr.N = false
+        cpsr.Z = false
+        cpsr.C = false
+        cpsr.V = false
+        pcWritten = false
+    }
+
+    fun copyRegistersInto(destination: IntArray) {
+        registerFile.copyInto(destination)
+    }
+
     fun clearPCWritten() {
         pcWritten = false
     }

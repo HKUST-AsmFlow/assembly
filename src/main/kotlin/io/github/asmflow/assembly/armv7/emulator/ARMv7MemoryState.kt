@@ -7,7 +7,7 @@ package io.github.asmflow.assembly.armv7.emulator
  * lazily allocated 4 KiB pages instead of a boxed `Map<UInt, UByte>`, so a word access is normally
  * one page lookup plus four array reads.
  */
-class ARMv7MemoryState(text: List<Int>, data: ByteArray = byteArrayOf()) {
+class ARMv7MemoryState(text: List<Int> = emptyList(), data: ByteArray = byteArrayOf()) {
     private var textWords: IntArray = text.toIntArray()
     private val writableBase: Int = ARMv7AddressSpace.DATA_BASE.addr.toInt()
 
@@ -21,6 +21,13 @@ class ARMv7MemoryState(text: List<Int>, data: ByteArray = byteArrayOf()) {
         ARMv7AddressSpace.TEXT_BASE.addr + (textWords.size * 4).toUInt()
 
     init {
+        loadData(data)
+    }
+
+    fun loadProgram(text: List<Int>, data: ByteArray = byteArrayOf()) {
+        textWords = text.toIntArray()
+        textEnd = ARMv7AddressSpace.TEXT_BASE.addr + (textWords.size * 4).toUInt()
+        pageSegments.fill(null)
         loadData(data)
     }
 
@@ -195,6 +202,20 @@ class ARMv7MemoryState(text: List<Int>, data: ByteArray = byteArrayOf()) {
             throw EmulationException("Cannot fetch instruction at 0x${pc.toString(16).uppercase()}")
         }
         return textWords[((pc - ARMv7AddressSpace.TEXT_BASE.addr) / 4u).toInt()]
+    }
+
+    /**
+     * Copies [count] consecutive words starting at [base]. Must be called from the emulation thread
+     * at a point where memory is not being mutated.
+     */
+    fun snapshotWords(base: UInt, count: Int): IntArray {
+        val words = IntArray(count)
+        var address = base
+        for (i in 0 until count) {
+            words[i] = getWord(address).toInt()
+            address += 4u
+        }
+        return words
     }
 
     private companion object {
