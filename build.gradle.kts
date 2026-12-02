@@ -5,12 +5,18 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 plugins {
     id("java")
     id("org.jetbrains.kotlin.jvm") version "2.3.10"
-    id("org.jetbrains.intellij.platform") version "2.19.0"
-    id("org.jetbrains.intellij.platform.grammarkit") version "2.19.0"
+    id("org.jetbrains.intellij.platform") version "2.20.1"
+    id("org.jetbrains.intellij.platform.grammarkit") version "2.20.1"
 }
 
 group = "io.github.asmflow"
 version = "2026.1"
+
+// Keep lexer and parser outputs separate. Both generators purge their target root before
+// writing, so sharing one directory lets them delete each other's output when Gradle runs them
+// in parallel or restores one from the build cache.
+val generatedLexerDir = layout.buildDirectory.dir("generated/sources/armv7-lexer/java/main")
+val generatedParserDir = layout.buildDirectory.dir("generated/sources/armv7-parser/java/main")
 
 repositories {
     mavenCentral()
@@ -41,17 +47,13 @@ intellijPlatform {
 tasks {
     generateLexer {
         sourceFile.set(layout.projectDirectory.file("src/main/grammar/armv7/ARMv7.flex"))
-        targetRootOutputDir.set(
-            layout.projectDirectory.dir("src/main/gen/")
-        )
+        targetRootOutputDir.set(generatedLexerDir)
         purgeOldFiles.set(true)
     }
 
     generateParser {
         sourceFile.set(layout.projectDirectory.file("src/main/grammar/armv7/ARMv7.bnf"))
-        targetRootOutputDir.set(
-            layout.projectDirectory.dir("src/main/gen/")
-        )
+        targetRootOutputDir.set(generatedParserDir)
         pathToParser.set("io/github/asmflow/assembly/armv7/parser/ARMv7Parser.java")
         pathToPsiRoot.set("io/github/asmflow/assembly/armv7/psi")
         purgeOldFiles.set(true)
@@ -92,7 +94,8 @@ kotlin {
 
 sourceSets {
     main {
-        java.srcDir("src/main/gen")
+        java.srcDir(generatedLexerDir)
+        java.srcDir(generatedParserDir)
         resources.srcDirs("src/main/resources")
     }
 }
