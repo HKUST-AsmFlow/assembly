@@ -22,7 +22,7 @@ class EmulatorBenchmarkTest {
                 0xE34010FF.toInt(), // movt r1, #0x00FF -> r1 = 0x00FFFFFF
                 0xE2800001.toInt(), // add  r0, r0, #1
                 0xE2511001.toInt(), // subs r1, r1, #1
-                0x1AFFFFFC.toInt(), // bne  loop
+                0x1AFFFFFC, // bne  loop
             ),
             byteArrayOf(),
             emptyMap(),
