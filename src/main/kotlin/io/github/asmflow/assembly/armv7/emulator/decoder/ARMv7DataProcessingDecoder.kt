@@ -23,27 +23,35 @@ sealed class DecodedOperand2 {
     /**
      * Computes the operand and the shifter carry-out from the current register file. Call it once,
      * before writing the destination register, since the destination may be one of the sources.
+     *
+     * The result is packed as low 32 bits = value and bit 32 = carry-out, which keeps the common
+     * arithmetic/logical paths allocation-free.
      */
-    abstract fun evaluate(): ShiftResult
+    abstract fun evaluatePacked(): Long
 
-    fun getValue(): Int = evaluate().result
-    fun getCarryOut(): Boolean = evaluate().carryOut
+    fun evaluate(): ShiftResult {
+        val packed = evaluatePacked()
+        return ShiftResult(packed.toInt(), (packed and ARMv7ShiftType.CARRY_BIT) != 0L)
+    }
+
+    fun getValue(): Int = evaluatePacked().toInt()
+    fun getCarryOut(): Boolean = (evaluatePacked() and ARMv7ShiftType.CARRY_BIT) != 0L
 
     data class Immediate(val imm12: Int, private val registers: ARMv7RegisterState) : DecodedOperand2() {
 
         private val imm8 = imm12 and 0xFF
         private val rotateAmount = ((imm12 ushr 8) and 0xF) * 2
 
-        override fun evaluate(): ShiftResult {
+        override fun evaluatePacked(): Long {
             val carryIn = registers.getCPSR().C
             return if (rotateAmount == 0) {
                 // TRAP AVOIDED: If we pass 0 to ROR.shift, our shifter will
                 // think it's an RRX instruction!
                 // Immediates with 0 rotation just return the value and preserve the carry.
-                ShiftResult(result = imm8, carryOut = carryIn)
+                pack(imm8, carryIn)
             } else {
                 // For any other rotation, we perfectly reuse the ROR hardware logic!
-                ARMv7ShiftType.ROR.shift(imm8, rotateAmount, carryIn)
+                ARMv7ShiftType.ROR.shiftCPacked(imm8, rotateAmount, carryIn)
             }
         }
     }
@@ -54,8 +62,8 @@ sealed class DecodedOperand2 {
         val shiftImm: Int,
         private val registers: ARMv7RegisterState
     ) : DecodedOperand2() {
-        override fun evaluate(): ShiftResult =
-            shiftType.shift(registers.get(rm), shiftImm, registers.getCPSR().C)
+        override fun evaluatePacked(): Long =
+            shiftType.shiftCPacked(registers.get(rm), shiftImm, registers.getCPSR().C)
     }
 
     /**
@@ -67,15 +75,23 @@ sealed class DecodedOperand2 {
         val rs: Int,
         private val registers: ARMv7RegisterState
     ) : DecodedOperand2() {
-        override fun evaluate(): ShiftResult =
-            shiftType.shiftC(registers.get(rm), registers.get(rs) and 0xFF, registers.getCPSR().C)
+        override fun evaluatePacked(): Long =
+            shiftType.shiftCPacked(registers.get(rm), registers.get(rs) and 0xFF, registers.getCPSR().C)
     }
 
     /**
      * The 16-bit immediate of MOVW / MOVT. Neither sets flags, so the carry is passed through.
      */
     data class Imm16(val imm16: Int, private val registers: ARMv7RegisterState) : DecodedOperand2() {
-        override fun evaluate(): ShiftResult = ShiftResult(result = imm16, carryOut = registers.getCPSR().C)
+        override fun evaluatePacked(): Long = pack(imm16, registers.getCPSR().C)
+    }
+
+    private companion object {
+        fun pack(value: Int, carryOut: Boolean): Long {
+            var packed = value.toLong() and 0xFFFFFFFFL
+            if (carryOut) packed = packed or ARMv7ShiftType.CARRY_BIT
+            return packed
+        }
     }
 }
 

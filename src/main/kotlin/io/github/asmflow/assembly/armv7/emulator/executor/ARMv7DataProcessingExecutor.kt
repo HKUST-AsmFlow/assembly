@@ -4,6 +4,7 @@ import io.github.asmflow.assembly.armv7.emulator.decoder.ARMv7DataProcessingDeco
 import io.github.asmflow.assembly.armv7.emulator.ARMv7RegisterState
 import io.github.asmflow.assembly.armv7.emulator.EmulationException
 import io.github.asmflow.assembly.armv7.emulator.decoder.DecodedDataProcessingInstruction
+import io.github.asmflow.assembly.armv7.execution.ARMv7ShiftType
 
 class ARMv7DataProcessingExecutor(private val registers: ARMv7RegisterState) {
     /**
@@ -19,14 +20,14 @@ class ARMv7DataProcessingExecutor(private val registers: ARMv7RegisterState) {
     fun execute(raw: Int) {
         val decoded = decoder.decode(raw)
         when (decoded.instruction.mnemonic) {
-            "add" -> execArith(decoded) { rn, op2, _ -> Triple(rn, op2, false) }
-            "adc" -> execArith(decoded) { rn, op2, c -> Triple(rn, op2, c) }
-            "sub" -> execArith(decoded) { rn, op2, _ -> Triple(rn, op2.inv(), true) }
-            "sbc" -> execArith(decoded) { rn, op2, c -> Triple(rn, op2.inv(), c) }
-            "rsb" -> execArith(decoded) { rn, op2, _ -> Triple(rn.inv(), op2, true) }
-            "rsc" -> execArith(decoded) { rn, op2, c -> Triple(rn.inv(), op2, c) }
-            "cmp" -> execArith(decoded, writeResult = false) { rn, op2, _ -> Triple(rn, op2.inv(), true) }
-            "cmn" -> execArith(decoded, writeResult = false) { rn, op2, _ -> Triple(rn, op2, false) }
+            "add" -> execArith(decoded, ArithmeticOp.ADD)
+            "adc" -> execArith(decoded, ArithmeticOp.ADC)
+            "sub" -> execArith(decoded, ArithmeticOp.SUB)
+            "sbc" -> execArith(decoded, ArithmeticOp.SBC)
+            "rsb" -> execArith(decoded, ArithmeticOp.RSB)
+            "rsc" -> execArith(decoded, ArithmeticOp.RSC)
+            "cmp" -> execArith(decoded, ArithmeticOp.SUB, writeResult = false)
+            "cmn" -> execArith(decoded, ArithmeticOp.ADD, writeResult = false)
             "and" -> execLogical(decoded) { op1, op2 -> op1 and op2 }
             "eor" -> execLogical(decoded) { op1, op2 -> op1 xor op2 }
             "orr" -> execLogical(decoded) { op1, op2 -> op1 or op2 }
@@ -35,10 +36,11 @@ class ARMv7DataProcessingExecutor(private val registers: ARMv7RegisterState) {
             "teq" -> execLogical(decoded, writeResult = false) { op1, op2 -> op1 xor op2 }
             "mov" -> execLogical(decoded) { _, op2 -> op2 }
             "mvn" -> execLogical(decoded) { _, op2 -> op2.inv() }
-            "movw" -> registers.set(decoded.rd, decoded.operand2.getValue())
+            "movw" -> registers.set(decoded.rd, decoded.operand2.evaluatePacked().toInt())
             "movt" -> {
                 val low = registers.get(decoded.rd) and 0xFFFF
-                registers.set(decoded.rd, low or (decoded.operand2.getValue() shl 16))
+                val high = decoded.operand2.evaluatePacked().toInt()
+                registers.set(decoded.rd, low or (high shl 16))
             }
             // Fail loudly: a silently skipped instruction is how missing MOV went unnoticed
             else -> throw EmulationException("Data-processing instruction ${decoded.instruction.mnemonic} is not executable yet")
@@ -46,14 +48,14 @@ class ARMv7DataProcessingExecutor(private val registers: ARMv7RegisterState) {
     }
 
     /**
-     * Arithmetic operations, all expressed through the spec's AddWithCarry: [operands] maps
-     * (Rn, operand2, C) to (x, y, carryIn), e.g. SUB is Rn + NOT(op2) + 1. N and Z come from the
-     * result; C and V come from AddWithCarry. CMP / CMN only set the flags.
+     * Arithmetic operations, all expressed through the spec's AddWithCarry. [op] selects the
+     * operand transform, e.g. SUB is Rn + NOT(op2) + 1. N and Z come from the result; C and V come
+     * from AddWithCarry. CMP / CMN only set the flags.
      */
     private fun execArith(
         inst: DecodedDataProcessingInstruction,
+        op: ArithmeticOp,
         writeResult: Boolean = true,
-        operands: (Int, Int, Boolean) -> Triple<Int, Int, Boolean>
     ) {
         if (writeResult && inst.setFlags && inst.rd == 15) {
             throw EmulationException("${inst.instruction.mnemonic.uppercase()}S to PC (exception return) is not supported")
@@ -61,7 +63,44 @@ class ARMv7DataProcessingExecutor(private val registers: ARMv7RegisterState) {
 
         val cpsr = registers.getCPSR()
         // Read both operands before writing Rd, which may also be Rn or Rm
-        val (x, y, carryIn) = operands(registers.get(inst.rn), inst.operand2.getValue(), cpsr.C)
+        val rn = registers.get(inst.rn)
+        val op2 = inst.operand2.evaluatePacked().toInt()
+
+        var x = 0
+        var y = 0
+        var carryIn = false
+        when (op) {
+            ArithmeticOp.ADD -> {
+                x = rn
+                y = op2
+            }
+            ArithmeticOp.ADC -> {
+                x = rn
+                y = op2
+                carryIn = cpsr.C
+            }
+            ArithmeticOp.SUB -> {
+                x = rn
+                y = op2.inv()
+                carryIn = true
+            }
+            ArithmeticOp.SBC -> {
+                x = rn
+                y = op2.inv()
+                carryIn = cpsr.C
+            }
+            ArithmeticOp.RSB -> {
+                x = rn.inv()
+                y = op2
+                carryIn = true
+            }
+            ArithmeticOp.RSC -> {
+                x = rn.inv()
+                y = op2
+                carryIn = cpsr.C
+            }
+        }
+
         val packed = addWithCarry(x, y, carryIn)
         val result = packed.toInt()
 
@@ -110,16 +149,25 @@ class ARMv7DataProcessingExecutor(private val registers: ARMv7RegisterState) {
 
         val op1 = registers.get(inst.rn)
         // Evaluate the shifter once, before writing Rd, which may also be Rm or Rs
-        val shifted = inst.operand2.evaluate()
+        val shiftedPacked = inst.operand2.evaluatePacked()
 
-        val result = operation(op1, shifted.result)
+        val result = operation(op1, shiftedPacked.toInt())
         if (writeResult) registers.set(inst.rd, result)
         if (inst.setFlags) {
             val cpsr = registers.getCPSR()
             cpsr.N = result < 0
             cpsr.Z = result == 0
-            cpsr.C = shifted.carryOut
+            cpsr.C = (shiftedPacked and ARMv7ShiftType.CARRY_BIT) != 0L
         }
+    }
+
+    private enum class ArithmeticOp {
+        ADD,
+        ADC,
+        SUB,
+        SBC,
+        RSB,
+        RSC,
     }
 
     private companion object {

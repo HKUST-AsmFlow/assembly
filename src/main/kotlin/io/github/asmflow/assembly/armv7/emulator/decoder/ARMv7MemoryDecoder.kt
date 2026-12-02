@@ -19,10 +19,8 @@ sealed class MemoryOperand2 {
         val shiftImm: Int,
         private val registers: ARMv7RegisterState
     ) : MemoryOperand2() {
-        override fun getValue(): Int {
-            val result = shiftType.shift(registers.get(rm), shiftImm, registers.getCPSR().C)
-            return result.result
-        }
+        override fun getValue(): Int =
+            shiftType.shiftPacked(registers.get(rm), shiftImm, registers.getCPSR().C).toInt()
     }
 }
 
