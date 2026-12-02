@@ -17,6 +17,11 @@ class ARMv7MemoryState(text: List<Int> = emptyList(), data: ByteArray = byteArra
      */
     private val pageSegments = arrayOfNulls<Array<ByteArray?>>(PAGE_SEGMENT_COUNT)
 
+    private var allocatedPages = 0
+
+    val allocatedPageCount: Int
+        get() = allocatedPages
+
     private var textEnd: UInt =
         ARMv7AddressSpace.TEXT_BASE.addr + (textWords.size * 4).toUInt()
 
@@ -28,6 +33,7 @@ class ARMv7MemoryState(text: List<Int> = emptyList(), data: ByteArray = byteArra
         textWords = text.toIntArray()
         textEnd = ARMv7AddressSpace.TEXT_BASE.addr + (textWords.size * 4).toUInt()
         pageSegments.fill(null)
+        allocatedPages = 0
         loadData(data)
     }
 
@@ -67,18 +73,25 @@ class ARMv7MemoryState(text: List<Int> = emptyList(), data: ByteArray = byteArra
 
     private fun writablePage(index: Int): ByteArray {
         val segmentIndex = index ushr PAGE_SEGMENT_SHIFT
-        var segment = pageSegments[segmentIndex]
-        if (segment == null) {
-            segment = arrayOfNulls(PAGE_SEGMENT_SIZE)
-            pageSegments[segmentIndex] = segment
+        val pageIndexInSegment = index and PAGE_SEGMENT_MASK
+        val segment = pageSegments[segmentIndex]
+
+        val existing = segment?.get(pageIndexInSegment)
+        if (existing != null) return existing
+
+        if (allocatedPages >= MAX_WRITABLE_PAGES) {
+            throw EmulationException(
+                "Out of writable memory: the emulator allows at most " +
+                    "$MAX_WRITABLE_PAGES pages (${MAX_WRITABLE_PAGES * PAGE_SIZE / (1024 * 1024)} MiB)"
+            )
         }
 
-        val pageIndexInSegment = index and PAGE_SEGMENT_MASK
-        var page = segment[pageIndexInSegment]
-        if (page == null) {
-            page = ByteArray(PAGE_SIZE)
-            segment[pageIndexInSegment] = page
+        val targetSegment = segment ?: arrayOfNulls<ByteArray?>(PAGE_SEGMENT_SIZE).also {
+            pageSegments[segmentIndex] = it
         }
+        val page = ByteArray(PAGE_SIZE)
+        targetSegment[pageIndexInSegment] = page
+        allocatedPages++
         return page
     }
 
@@ -222,6 +235,12 @@ class ARMv7MemoryState(text: List<Int> = emptyList(), data: ByteArray = byteArra
         const val PAGE_SIZE = 4096
         const val PAGE_SHIFT = 12
         const val PAGE_OFFSET_MASK = PAGE_SIZE - 1
+
+        /**
+         * Upper bound on writable data + stack pages. 1,024 pages is 4 MiB, enough for normal
+         * coursework programs while keeping a runaway allocation from exhausting IDE memory.
+         */
+        const val MAX_WRITABLE_PAGES = 1024
 
         const val PAGE_SEGMENT_SHIFT = 10
         const val PAGE_SEGMENT_SIZE = 1 shl PAGE_SEGMENT_SHIFT

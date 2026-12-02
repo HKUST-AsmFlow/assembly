@@ -95,4 +95,34 @@ class ARMv7MemoryStateTest {
             memory.fetchInstruction(textBase + 2u)
         }
     }
+
+    @Test
+    fun `limits the number of writable pages`() {
+        val memory = ARMv7MemoryState()
+
+        for (page in 0 until 1024) {
+            memory.setByte(dataBase + (page * 4096).toUInt(), 1u.toUByte())
+        }
+
+        assertEquals(1024, memory.allocatedPageCount)
+        assertThrows(EmulationException::class.java) {
+            memory.setByte(dataBase + (1024 * 4096).toUInt(), 1u.toUByte())
+        }
+    }
+
+    @Test
+    fun `rejects data that exceeds the writable page budget`() {
+        assertThrows(EmulationException::class.java) {
+            ARMv7MemoryState(emptyList(), ByteArray(1024 * 4096 + 1))
+        }
+    }
+
+    @Test
+    fun `loading a new program clears the page budget`() {
+        val memory = ARMv7MemoryState(emptyList(), ByteArray(4096))
+
+        assertEquals(1, memory.allocatedPageCount)
+        memory.loadProgram(emptyList(), byteArrayOf(1))
+        assertEquals(1, memory.allocatedPageCount)
+    }
 }
