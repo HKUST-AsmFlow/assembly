@@ -155,10 +155,10 @@
     <instruction name="lsr" supportsFlags="true" supportsConditionCodes="true" format="DataProcessing">
         <shortDescription>Logical Shift Right</shortDescription>
     </instruction>
-    <instruction name="mla" supportsFlags="true" supportsConditionCodes="true">
+    <instruction name="mla" supportsFlags="true" supportsConditionCodes="true" format="Multiply">
         <shortDescription>Multiply Accumulate</shortDescription>
     </instruction>
-    <instruction name="mls" supportsFlags="false" supportsConditionCodes="true">
+    <instruction name="mls" supportsFlags="false" supportsConditionCodes="true" format="Multiply">
         <shortDescription>Multiply and Subtract</shortDescription>
     </instruction>
     <instruction name="mov" supportsFlags="true" supportsConditionCodes="true" format="DataProcessing" opcode="1101">
@@ -176,7 +176,7 @@
     <instruction name="msr" supportsFlags="false" supportsConditionCodes="true">
         <shortDescription>Move to Special Register</shortDescription>
     </instruction>
-    <instruction name="mul" supportsFlags="true" supportsConditionCodes="true">
+    <instruction name="mul" supportsFlags="true" supportsConditionCodes="true" format="Multiply">
         <shortDescription>Multiply</shortDescription>
     </instruction>
     <instruction name="mvn" supportsFlags="true" supportsConditionCodes="true" format="DataProcessing" opcode="1111">
@@ -220,7 +220,7 @@
     <instruction name="sasx" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="sbc" supportsFlags="true" supportsConditionCodes="true" format="DataProcessing" opcode="0110"/>
     <instruction name="sbfx" supportsFlags="false" supportsConditionCodes="true"/>
-    <instruction name="sdiv" supportsFlags="false" supportsConditionCodes="true"/>
+    <instruction name="sdiv" supportsFlags="false" supportsConditionCodes="true" format="Multiply"/>
     <instruction name="sel" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="setend" supportsFlags="false" supportsConditionCodes="false"/>
     <instruction name="sev" supportsFlags="false" supportsConditionCodes="true"/>
@@ -236,7 +236,7 @@
     <instruction name="smlatt" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="smlad" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="smladx" supportsFlags="false" supportsConditionCodes="true"/>
-    <instruction name="smlal" supportsFlags="true" supportsConditionCodes="true"/>
+    <instruction name="smlal" supportsFlags="true" supportsConditionCodes="true" format="Multiply"/>
     <instruction name="smlalbb" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="smlalbt" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="smlaltb" supportsFlags="false" supportsConditionCodes="true"/>
@@ -261,7 +261,7 @@
     <instruction name="smulbt" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="smultb" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="smultt" supportsFlags="false" supportsConditionCodes="true"/>
-    <instruction name="smull" supportsFlags="true" supportsConditionCodes="true"/>
+    <instruction name="smull" supportsFlags="true" supportsConditionCodes="true" format="Multiply"/>
     <instruction name="smulwb" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="smulwt" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="smusd" supportsFlags="false" supportsConditionCodes="true"/>
@@ -337,7 +337,7 @@
     <instruction name="uasx" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="ubfx" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="udf" supportsFlags="false" supportsConditionCodes="true"/>
-    <instruction name="udiv" supportsFlags="false" supportsConditionCodes="true"/>
+    <instruction name="udiv" supportsFlags="false" supportsConditionCodes="true" format="Multiply"/>
     <instruction name="uhadd16" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="uhadd8" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="uhasx" supportsFlags="false" supportsConditionCodes="true"/>
@@ -345,8 +345,8 @@
     <instruction name="uhsub16" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="uhsub8" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="umaal" supportsFlags="false" supportsConditionCodes="true"/>
-    <instruction name="umlal" supportsFlags="true" supportsConditionCodes="true"/>
-    <instruction name="umull" supportsFlags="true" supportsConditionCodes="true"/>
+    <instruction name="umlal" supportsFlags="true" supportsConditionCodes="true" format="Multiply"/>
+    <instruction name="umull" supportsFlags="true" supportsConditionCodes="true" format="Multiply"/>
     <instruction name="uqadd16" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="uqadd8" supportsFlags="false" supportsConditionCodes="true"/>
     <instruction name="uqasx" supportsFlags="false" supportsConditionCodes="true"/>

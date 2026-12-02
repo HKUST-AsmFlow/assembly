@@ -1,0 +1,51 @@
+.global main
+
+@ Phase 5: MUL, UMULL, SMULL, UDIV, MLS.
+@ Expected: exit code 6.
+@ To check the assembler errors, change the `umull r2, r3, r0, r1` line to one of:
+@   umull r2, r2, r0, r1   -> UMULL RdHi and RdLo must be different registers (UNPREDICTABLE).
+@   mul pc, r0, r1         -> PC cannot be used in MUL (UNPREDICTABLE).
+@   mls r3, r2, r1         -> MLS expects 4 operands, received 3.
+main:
+  mov r5, #0
+
+  @ MUL keeps the low 32 bits
+  mov r0, #7
+  mov r1, #6
+  mul r2, r0, r1            @ e0020190: r2 = 42
+  cmp r2, #42
+  addeq r5, r5, #1          @ check 1
+
+  @ UMULL keeps all 64 bits: 0x10000 * 0x10000 = 0x1_00000000
+  mov r0, #0x10000
+  mov r1, #0x10000
+  umull r2, r3, r0, r1      @ e0832190: r2 (lo) = 0, r3 (hi) = 1
+  cmp r3, #1
+  addeq r5, r5, #1          @ check 2: the high word holds the overflow
+
+  @ SMULL sign-extends: -2 * 3 = -6, so the high word is all ones
+  mvn r0, #1                @ r0 = -2
+  mov r1, #3
+  smull r2, r3, r0, r1      @ e0c32190: r2 = -6, r3 = -1
+  cmn r3, #1
+  addeq r5, r5, #1          @ check 3
+
+  @ UDIV gives the quotient; MLS gives the remainder (47 = 9 * 5 + 2)
+  mov r0, #47
+  mov r1, #5
+  udiv r2, r0, r1           @ e732f110: r2 = 9
+  cmp r2, #9
+  addeq r5, r5, #1          @ check 4
+  mls r3, r2, r1, r0        @ e0630192: r3 = 47 - 9 * 5 = 2
+  cmp r3, #2
+  addeq r5, r5, #1          @ check 5
+
+  @ Division by zero gives 0 on ARM; it does not trap
+  mov r1, #0
+  udiv r2, r0, r1
+  cmp r2, #0
+  addeq r5, r5, #1          @ check 6
+
+  mov r0, r5
+  mov r7, #1
+  svc #0                    @ exit(6)

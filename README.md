@@ -18,6 +18,11 @@
 - [x] CMN / TST / TEQ
 - [x] LSL / LSR / ASR / ROR / RRX (aliases for MOV with a shift)
 
+### Multiply / divide
+- [x] MUL / MLA / MLS
+- [x] UMULL / SMULL / UMLAL / SMLAL
+- [x] SDIV / UDIV (divide by zero gives 0)
+
 ### Branch
 - [x] B
 - [x] BL
@@ -35,8 +40,8 @@
 - [x] SVC
 
 ### Psuedo
-- [ ] ADR
-- [ ] LDR (decide MOV+MOVT vs literal pool implementation for large constants)
+- [x] ADR
+- [x] LDR
 - [x] PUSH
 - [x] POP
 
