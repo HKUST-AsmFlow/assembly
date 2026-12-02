@@ -34,4 +34,21 @@ class ARMv7EmulatorServiceTest : BasePlatformTestCase() {
         assertEquals(7, service.emulator.registers.get(0))
         assertEquals(EmulatorStatus.TERMINATED, service.status)
     }
+
+    fun testChangingMemoryWindowAfterRunPublishesTheNewWindow() {
+        service.run(
+            AssembledProgram(
+                listOf(0xE3A0002A.toInt()), // mov r0, #42
+                byteArrayOf(0x2A),
+                emptyMap(),
+            )
+        )
+
+        val base = ARMv7AddressSpace.DATA_BASE.addr.toInt()
+        service.setMemoryWindow(base, 1)
+
+        val snapshot = service.snapshot()
+        assertEquals(base, snapshot.memory?.base)
+        assertEquals(0x2A, snapshot.memory?.words?.get(0)?.and(0xFF))
+    }
 }

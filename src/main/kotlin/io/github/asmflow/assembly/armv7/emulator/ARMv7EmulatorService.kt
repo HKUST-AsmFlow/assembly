@@ -33,6 +33,12 @@ interface ARMv7EmulatorService {
     fun setMemoryWindow(base: Int, words: Int)
 
     /**
+     * Requests an early snapshot at the next instruction boundary. Useful before a blocking
+     * operation (such as `read`) so the UI shows the current state while the program waits.
+     */
+    fun requestPublish()
+
+    /**
      * Captures the current state. Safe while the machine is paused or terminated.
      */
     fun snapshot(): EmulatorSnapshot
