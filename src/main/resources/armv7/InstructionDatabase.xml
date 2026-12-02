@@ -182,7 +182,7 @@
     <instruction name="mvn" supportsFlags="true" supportsConditionCodes="true" format="DataProcessing" opcode="1111">
         <shortDescription>Bitwise NOT</shortDescription>
     </instruction>
-    <instruction name="nop" supportsFlags="false" supportsConditionCodes="true">
+    <instruction name="nop" supportsFlags="false" supportsConditionCodes="true" format="Hint">
         <shortDescription>No Operation</shortDescription>
     </instruction>
     <instruction name="orn" supportsFlags="true" supportsConditionCodes="true"/>

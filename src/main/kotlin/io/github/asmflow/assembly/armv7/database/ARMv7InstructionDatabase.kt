@@ -20,6 +20,7 @@ enum class InstructionFormat(val instructionClass: Int?, val humanReadble: Strin
     BRANCH(0b10, "Branch"),
     BRANCH_EXCHANGE(0b00, "BranchExchange"),
     SUPERVISOR_CALL(0b11, "SupervisorCall"),
+    HINT(0b00, "Hint"),
     COPROCESSOR_AND_SYSTEM(0b11, "Misc"),
     PSUEDO(null, "Psuedo");
 

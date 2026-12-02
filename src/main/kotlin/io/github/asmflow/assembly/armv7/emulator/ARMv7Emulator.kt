@@ -69,7 +69,11 @@ class ARMv7Emulator(
                         ARMv7MemoryExecutor(registers, memory).execute(instruction)
                     else ARMv7DataProcessingExecutor(registers).execute(instruction)
                 }
-                0b001 -> ARMv7DataProcessingExecutor(registers).execute(instruction)
+                0b001 -> {
+                    // NOP sits in the TEQ (immediate) opcode space with S = 0; it does nothing
+                    if (!isNop(instruction))
+                        ARMv7DataProcessingExecutor(registers).execute(instruction)
+                }
                 0b111 -> ARMv7SupervisorCallExecutor(registers, memory, host) { exitCode = it }.execute(instruction)
             }
 
@@ -83,6 +87,11 @@ class ARMv7Emulator(
         publisher.onRegisterStateChanged(registers)
         publisher.onMemoryStateChanged(memory)
     }
+
+    /**
+     * Whether [raw] is NOP (`cond 0011 0010 0000 1111 0000 0000 0000`), ignoring the condition.
+     */
+    private fun isNop(raw: Int): Boolean = (raw and 0x0FFFFFFF) == 0x0320F000
 
     override fun backward() {
         TODO("Not yet implemented")

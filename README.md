@@ -23,6 +23,9 @@
 - [x] UMULL / SMULL / UMLAL / SMLAL
 - [x] SDIV / UDIV (divide by zero gives 0)
 
+### Hints
+- [x] NOP
+
 ### Branch
 - [x] B
 - [x] BL

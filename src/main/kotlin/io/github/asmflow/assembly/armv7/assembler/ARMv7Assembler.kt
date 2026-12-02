@@ -47,6 +47,7 @@ class ARMv7Assembler(console: ConsoleView) : Assembler(console) {
             InstructionFormat.MEMORY_ACCESS -> ARMv7MemoryAccessEncoder(symbols)
             InstructionFormat.SUPERVISOR_CALL -> ARMv7SupervisorCallEncoder
             InstructionFormat.MULTIPLY -> ARMv7MultiplyEncoder
+            InstructionFormat.HINT -> ARMv7NopEncoder
             InstructionFormat.PSUEDO -> PsuedoEncoderFactory.getEncoder(instruction.baseMnemonic, symbols)
             else -> throw AssemblySyntaxException("Mnemonic for ${instruction.text} is invalid in the database.")
         }
@@ -86,21 +87,23 @@ class ARMv7Assembler(console: ConsoleView) : Assembler(console) {
         symbols: Map<String, UInt>,
         addrCounter: Int
     ): AssemblerResult<List<Int>, AssemblerError> {
-        // TODO: make sure the instruction actually takes operands before returning an error
-        val operands =
-            instruction.operands ?: return Err(
-                AssemblerError(
-                    "Instruction ${instruction.text} has no operands.",
-                    instruction
-                )
-            )
-
         val databaseInstruction = ARMv7InstructionDatabase.get(instruction.baseMnemonic)
         if (databaseInstruction.isNone()) {
             return Err(AssemblerError("Instruction ${instruction.text} is not supported by AsmFlow.", instruction))
         }
 
         val instructionEntry = databaseInstruction.unwrap()
+
+        // Only hints (NOP) are written without operands
+        val operandList = instruction.operands?.operandList.orEmpty()
+        if (operandList.isEmpty() && instructionEntry.format != InstructionFormat.HINT) {
+            return Err(
+                AssemblerError(
+                    "Instruction ${instruction.text} has no operands.",
+                    instruction
+                )
+            )
+        }
 
         if (instruction.setsFlags && !instructionEntry.supportsFlags) {
             return Err(
@@ -121,7 +124,7 @@ class ARMv7Assembler(console: ConsoleView) : Assembler(console) {
         }
 
         // Checks the parse tree only: evaluating `.operand` here would parse numbers outside the try below
-        val hasWriteback = operands.operandList.any { it.registerWithWriteback != null }
+        val hasWriteback = operandList.any { it.registerWithWriteback != null }
         if (hasWriteback && !ARMv7MemoryAccessEncoder.isBlockTransfer(instruction.baseMnemonic)) {
             return Err(
                 AssemblerError(
@@ -135,7 +138,7 @@ class ARMv7Assembler(console: ConsoleView) : Assembler(console) {
             resultOfException {
                 getEncoderFromInstruction(instruction, symbols).encode(
                     instruction,
-                    operands.operandList.requireNoNulls(),
+                    operandList.requireNoNulls(),
                     addrCounter
                 )
             }

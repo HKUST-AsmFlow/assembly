@@ -160,14 +160,7 @@ object ARMv7DataProcessingEncoder : ARMv7InstructionEncoder {
             Rd.register,
             ARMv7Immediate.encode12bitImmediate((-immediateNumber).toUInt())
         )
-        instruction.baseMnemonic == "mov" && immediateNumber < 0 -> encodeImmediateVariant(
-            instruction.conditionCode,
-            getOpcode("mvn"),
-            instruction.setsFlags,
-            ARMv7Register.R0,
-            Rd.register,
-            ARMv7Immediate.encode12bitImmediate((-immediateNumber - 1).toUInt()) // Two's complement
-        )
+        instruction.baseMnemonic == "mov" -> processMovImmediate(instruction, Rd, immediateNumber)
         instruction.baseMnemonic in binaryDataProcessingMnemonics -> encodeImmediateVariant(
             instruction.conditionCode,
             getOpcode(instruction.baseMnemonic),
@@ -176,15 +169,47 @@ object ARMv7DataProcessingEncoder : ARMv7InstructionEncoder {
             Rd.register,
             ARMv7Immediate.encode12bitImmediate(immediateNumber.toUInt())
         )
-        instruction.baseMnemonic in setOf("mov", "mvn") -> encodeImmediateVariant(
+        instruction.baseMnemonic == "mvn" -> encodeImmediateVariant(
             instruction.conditionCode,
-            getOpcode(instruction.baseMnemonic),
+            getOpcode("mvn"),
             instruction.setsFlags,
             ARMv7Register.R0,
             Rd.register,
             ARMv7Immediate.encode12bitImmediate(immediateNumber.toUInt())
         )
         else -> throw AssemblySyntaxException("Invalid mnemonic for two-argument immediate format: ${instruction.baseMnemonic}")
+    }
+
+    /**
+     * `mov Rd, #n`: MOV if n is encodable, otherwise MVN with NOT n (e.g. `mov r0, #-1` is `mvn r0, #0`).
+     *
+     * The sign of n can't be used to choose: hex literals from 0x80000000 up arrive as negative Ints,
+     * and many of them (0x80000000, 0xFF000000) only encode as MOV. `inv()` is used for NOT n
+     * because `-n - 1` overflows for Int.MIN_VALUE.
+     */
+    private fun processMovImmediate(
+        instruction: ARMv7InstructionMixin,
+        Rd: ARMv7InstructionOperand.Register,
+        immediateNumber: Int
+    ): Int {
+        val movImmediate = ARMv7Immediate.find12bitImmediate(immediateNumber.toUInt())
+        if (movImmediate != null) {
+            return encodeImmediateVariant(
+                instruction.conditionCode, getOpcode("mov"), instruction.setsFlags, ARMv7Register.R0, Rd.register, movImmediate
+            )
+        }
+
+        val mvnImmediate = ARMv7Immediate.find12bitImmediate(immediateNumber.inv().toUInt())
+        if (mvnImmediate != null) {
+            return encodeImmediateVariant(
+                instruction.conditionCode, getOpcode("mvn"), instruction.setsFlags, ARMv7Register.R0, Rd.register, mvnImmediate
+            )
+        }
+
+        val hex = immediateNumber.toUInt().toString(16).uppercase()
+        throw AssemblySyntaxException(
+            "Value 0x$hex cannot be encoded as MOV or MVN. Use `ldr ${Rd.register.name.lowercase()}, =0x$hex` instead."
+        )
     }
 
     fun processImmediateVariant(
