@@ -62,25 +62,36 @@ class ARMv7DataProcessingExecutor(private val registers: ARMv7RegisterState) {
         val cpsr = registers.getCPSR()
         // Read both operands before writing Rd, which may also be Rn or Rm
         val (x, y, carryIn) = operands(registers.get(inst.rn), inst.operand2.getValue(), cpsr.C)
-        val (result, carryOut, overflow) = addWithCarry(x, y, carryIn)
+        val packed = addWithCarry(x, y, carryIn)
+        val result = packed.toInt()
 
         if (writeResult) registers.set(inst.rd, result)
         if (inst.setFlags) {
             cpsr.N = result < 0
             cpsr.Z = result == 0
-            cpsr.C = carryOut
-            cpsr.V = overflow
+            cpsr.C = (packed and CARRY_BIT) != 0L
+            cpsr.V = (packed and OVERFLOW_BIT) != 0L
         }
     }
 
     /**
-     * The spec's AddWithCarry(x, y, carry_in): returns (result, carry_out, overflow).
+     * The spec's AddWithCarry(x, y, carry_in).
+     *
+     * The result is packed into a `Long` instead of returning a `Triple`: low 32 bits are the
+     * result, bit 32 is carry-out and bit 33 is overflow. This keeps the hottest arithmetic path
+     * allocation-free.
      */
-    private fun addWithCarry(x: Int, y: Int, carryIn: Boolean): Triple<Int, Boolean, Boolean> {
+    private fun addWithCarry(x: Int, y: Int, carryIn: Boolean): Long {
         val unsignedSum = (x.toLong() and 0xFFFFFFFFL) + (y.toLong() and 0xFFFFFFFFL) + (if (carryIn) 1 else 0)
         val signedSum = x.toLong() + y.toLong() + (if (carryIn) 1 else 0)
         val result = unsignedSum.toInt()
-        return Triple(result, unsignedSum != (result.toLong() and 0xFFFFFFFFL), signedSum != result.toLong())
+        val carryOut = unsignedSum != (result.toLong() and 0xFFFFFFFFL)
+        val overflow = signedSum != result.toLong()
+
+        var packed = result.toLong() and 0xFFFFFFFFL
+        if (carryOut) packed = packed or CARRY_BIT
+        if (overflow) packed = packed or OVERFLOW_BIT
+        return packed
     }
 
     /**
@@ -109,5 +120,10 @@ class ARMv7DataProcessingExecutor(private val registers: ARMv7RegisterState) {
             cpsr.Z = result == 0
             cpsr.C = shifted.carryOut
         }
+    }
+
+    private companion object {
+        const val CARRY_BIT = 1L shl 32
+        const val OVERFLOW_BIT = 1L shl 33
     }
 }

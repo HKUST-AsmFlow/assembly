@@ -25,6 +25,15 @@ class ARMv7Emulator(
     val memory = ARMv7MemoryState(program.text, program.data)
     override val name = "armv7"
 
+    // Executors and decoders are stateless apart from the state objects they hold, so keep one of
+    // each for the lifetime of the emulator instead of allocating them per instruction.
+    private val branchExecutor = ARMv7BranchExecutor(registers)
+    private val dataProcessingExecutor = ARMv7DataProcessingExecutor(registers)
+    private val memoryExecutor = ARMv7MemoryExecutor(registers, memory)
+    private val multiplyExecutor = ARMv7MultiplyExecutor(registers)
+    private val supervisorCallExecutor =
+        ARMv7SupervisorCallExecutor(registers, memory, host) { exitCode = it }
+
     /**
      * The exit code passed to the `exit` syscall, or null while the program is still running.
      */
@@ -44,37 +53,38 @@ class ARMv7Emulator(
 
             val router = (instruction ushr 25) and 0b111
             when (router) {
-                0b101 -> ARMv7BranchExecutor(registers).execute(instruction)
+                0b101 -> branchExecutor.execute(instruction)
                 // 0b010 -> Immediate-type
                 // 0b011 -> Register-type
                 // 0b100 -> LDM / STM
                 // SDIV / UDIV sit in the media space, which shares 0b011 with register-offset loads and stores
                 0b011 -> {
                     if (ARMv7MultiplyDecoder.isMedia(instruction))
-                        ARMv7MultiplyExecutor(registers).executeDivide(instruction)
-                    else ARMv7MemoryExecutor(registers, memory).execute(instruction)
+                        multiplyExecutor.executeDivide(instruction)
+                    else
+                        memoryExecutor.execute(instruction)
                 }
-                0b010, 0b100 -> ARMv7MemoryExecutor(registers, memory).execute(instruction)
+                0b010, 0b100 -> memoryExecutor.execute(instruction)
                 0b000 -> {
                     if (ARMv7MultiplyDecoder.isMultiply(instruction))
-                        ARMv7MultiplyExecutor(registers).executeMultiply(instruction)
+                        multiplyExecutor.executeMultiply(instruction)
                     // BX / BLX (register) sit in the TEQ opcode space with S = 0
                     else if (ARMv7BranchDecoder.isBranchRegister(instruction))
-                        ARMv7BranchExecutor(registers).executeRegister(instruction)
+                        branchExecutor.executeRegister(instruction)
                     // Annoyingly, MUL / SWP (from data) overlaps into the memory space
                     // We use this ugly expression to check for it
                     else if (((instruction ushr 7) and 1) == 1
                         && (((instruction ushr 4) and 1) == 1)
                         && (((instruction ushr 5) and 0b11) != 0))
-                        ARMv7MemoryExecutor(registers, memory).execute(instruction)
-                    else ARMv7DataProcessingExecutor(registers).execute(instruction)
+                        memoryExecutor.execute(instruction)
+                    else dataProcessingExecutor.execute(instruction)
                 }
                 0b001 -> {
                     // NOP sits in the TEQ (immediate) opcode space with S = 0; it does nothing
                     if (!isNop(instruction))
-                        ARMv7DataProcessingExecutor(registers).execute(instruction)
+                        dataProcessingExecutor.execute(instruction)
                 }
-                0b111 -> ARMv7SupervisorCallExecutor(registers, memory, host) { exitCode = it }.execute(instruction)
+                0b111 -> supervisorCallExecutor.execute(instruction)
             }
 
             if (!registers.pcWritten) {

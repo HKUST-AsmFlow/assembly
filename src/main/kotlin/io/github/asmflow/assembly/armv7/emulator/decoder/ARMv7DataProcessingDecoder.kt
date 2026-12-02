@@ -6,6 +6,7 @@ import io.github.asmflow.assembly.armv7.emulator.ARMv7RegisterState
 import io.github.asmflow.assembly.armv7.execution.ARMv7ShiftType
 import io.github.asmflow.assembly.armv7.execution.ShiftResult
 import io.github.asmflow.assembly.armv7.emulator.EmulationException
+import io.github.asmflow.assembly.armv7.emulator.util.IntObjectCache
 
 /**
  * Basic decoded representation for ARM data-processing instructions.
@@ -87,7 +88,14 @@ sealed class DecodedOperand2 {
  * - resolves MOVW / MOVT, which live in the compare opcode space with S = 0
  */
 class ARMv7DataProcessingDecoder(private val registers: ARMv7RegisterState) {
+    private val cache = IntObjectCache<DecodedDataProcessingInstruction>()
+
     fun decode(raw: Int): DecodedDataProcessingInstruction {
+        cache[raw]?.let { return it }
+        return decodeUncached(raw).also { cache.put(raw, it) }
+    }
+
+    private fun decodeUncached(raw: Int): DecodedDataProcessingInstruction {
         val iBit = ((raw ushr 25) and 1) == 1
         val opcodeBits = (raw ushr 21) and 0xF
         val setFlags = ((raw ushr 20) and 1) == 1

@@ -4,6 +4,7 @@ import io.github.asmflow.assembly.armv7.database.ARMv7InstructionDatabase
 import io.github.asmflow.assembly.armv7.emulator.ARMv7RegisterState
 import io.github.asmflow.assembly.armv7.execution.ARMv7ShiftType
 import io.github.asmflow.assembly.armv7.emulator.EmulationException
+import io.github.asmflow.assembly.armv7.emulator.util.IntObjectCache
 
 data class MemoryControlBits(val preIdx: Boolean, val add: Boolean, val writeBack: Boolean)
 sealed class MemoryOperand2 {
@@ -48,7 +49,14 @@ class ARMv7MemoryDecoder(private val registers: ARMv7RegisterState) {
         return MemoryControlBits(preIdx, add, writeBack)
     }
 
-    fun decode(raw: Int): DecodedMemoryInstruction = when ((raw ushr 25) and 0b111) {
+    private val cache = IntObjectCache<DecodedMemoryInstruction>()
+
+    fun decode(raw: Int): DecodedMemoryInstruction {
+        cache[raw]?.let { return it }
+        return decodeUncached(raw).also { cache.put(raw, it) }
+    }
+
+    private fun decodeUncached(raw: Int): DecodedMemoryInstruction = when ((raw ushr 25) and 0b111) {
         // LDM / STM
         0b100 -> decodeBlockTransfer(raw)
         // Assume all delegated here are memory ops; we exclude MUL / SWP outside prior

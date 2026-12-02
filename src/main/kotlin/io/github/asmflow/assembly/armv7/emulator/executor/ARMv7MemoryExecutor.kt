@@ -196,19 +196,47 @@ class ARMv7MemoryExecutor(private val registerState: ARMv7RegisterState, private
         if (inst.rn == 15) throw EmulationException("PC used as base for ${inst.instruction.mnemonic}.")
         return mask
     }
-    private fun calculateAddress(inst: DecodedMemoryInstruction, transfer: DecodedMemoryInstruction.TransferType.SingleTransfer): Pair<Int, Int> {
+    private fun calculateAddress(inst: DecodedMemoryInstruction, transfer: DecodedMemoryInstruction.TransferType.SingleTransfer): AddressResult {
         val base = registerState.get(inst.rn)
         val offset = transfer.operand2.getValue()
         val signedOffset = if (inst.memoryBits.add) offset else -offset
 
-        return when {
+        val result = addressResult
+        when {
             // Offset mode: P=1, W=0
-            inst.memoryBits.preIdx && !inst.memoryBits.writeBack -> Pair(base + signedOffset, base)
+            inst.memoryBits.preIdx && !inst.memoryBits.writeBack -> {
+                result.address = base + signedOffset
+                result.writeback = base
+            }
             // Pre-indexed: P=1, W=1
-            inst.memoryBits.preIdx && inst.memoryBits.writeBack -> Pair(base + signedOffset, base + signedOffset)
+            inst.memoryBits.preIdx && inst.memoryBits.writeBack -> {
+                result.address = base + signedOffset
+                result.writeback = base + signedOffset
+            }
             // Post-indexed: P=0, W=1
-            !inst.memoryBits.preIdx && inst.memoryBits.writeBack -> Pair(base, base + signedOffset)
-            else -> Pair(base, base)
+            !inst.memoryBits.preIdx && inst.memoryBits.writeBack -> {
+                result.address = base
+                result.writeback = base + signedOffset
+            }
+            else -> {
+                result.address = base
+                result.writeback = base
+            }
         }
+        return result
     }
+
+    /**
+     * Reused result holder for [calculateAddress]. The executor is single-threaded, and callers
+     * destructure the result immediately, so this avoids a `Pair` allocation per memory access.
+     */
+    private class AddressResult {
+        var address: Int = 0
+        var writeback: Int = 0
+
+        operator fun component1(): Int = address
+        operator fun component2(): Int = writeback
+    }
+
+    private val addressResult = AddressResult()
 }

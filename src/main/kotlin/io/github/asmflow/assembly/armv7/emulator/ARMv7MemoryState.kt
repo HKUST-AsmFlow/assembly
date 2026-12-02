@@ -1,10 +1,30 @@
 package io.github.asmflow.assembly.armv7.emulator
 
+/**
+ * ARMv7 program memory.
+ *
+ * Text is kept as a word array and is read-only. Writable memory (`.data` and the stack) uses
+ * lazily allocated 4 KiB pages instead of a boxed `Map<UInt, UByte>`, so a word access is normally
+ * one page lookup plus four array reads.
+ */
 class ARMv7MemoryState(text: List<Int>, data: ByteArray = byteArrayOf()) {
-    private val textWords: IntArray = text.toIntArray()
-    private val dataMap: MutableMap<UInt, UByte> = mutableMapOf() // Simulate .data and stack using a hashmap
+    private var textWords: IntArray = text.toIntArray()
+    private val writableBase: Int = ARMv7AddressSpace.DATA_BASE.addr.toInt()
+
+    /**
+     * Two-level page table: `pageSegments[pageIndex ushr 10][pageIndex and 0x3FF]`.
+     * Segments and pages are allocated on first write, so empty stack address space costs nothing.
+     */
+    private val pageSegments = arrayOfNulls<Array<ByteArray?>>(PAGE_SEGMENT_COUNT)
+
+    private var textEnd: UInt =
+        ARMv7AddressSpace.TEXT_BASE.addr + (textWords.size * 4).toUInt()
 
     init {
+        loadData(data)
+    }
+
+    private fun loadData(data: ByteArray) {
         val base = ARMv7AddressSpace.DATA_BASE.addr
         val end = base + data.size.toUInt()
         if (end > ARMv7AddressSpace.STACK_TOP.addr) {
@@ -13,21 +33,47 @@ class ARMv7MemoryState(text: List<Int>, data: ByteArray = byteArrayOf()) {
             )
         }
 
-        var addr = base
-        data.forEach {
-            dataMap[addr] = it.toUByte()
-            addr += 1u
+        var sourceOffset = 0
+        var address = writableBase
+        while (sourceOffset < data.size) {
+            val page = writablePage(pageIndex(address))
+            val pageOffset = pageOffset(address)
+            val chunk = minOf(PAGE_SIZE - pageOffset, data.size - sourceOffset)
+            System.arraycopy(data, sourceOffset, page, pageOffset, chunk)
+            sourceOffset += chunk
+            address += chunk
         }
     }
-
-    private val textEnd: UInt =
-        ARMv7AddressSpace.TEXT_BASE.addr + (textWords.size * 4).toUInt()
 
     private fun inText(addr: UInt): Boolean =
         addr in ARMv7AddressSpace.TEXT_BASE.addr until textEnd
 
     private fun inWritable(addr: UInt): Boolean =
         addr in ARMv7AddressSpace.DATA_BASE.addr until ARMv7AddressSpace.STACK_TOP.addr
+
+    private fun pageIndex(address: Int): Int = (address - writableBase) ushr PAGE_SHIFT
+
+    private fun pageOffset(address: Int): Int = (address - writableBase) and PAGE_OFFSET_MASK
+
+    private fun pageAt(index: Int): ByteArray? =
+        pageSegments[index ushr PAGE_SEGMENT_SHIFT]?.get(index and PAGE_SEGMENT_MASK)
+
+    private fun writablePage(index: Int): ByteArray {
+        val segmentIndex = index ushr PAGE_SEGMENT_SHIFT
+        var segment = pageSegments[segmentIndex]
+        if (segment == null) {
+            segment = arrayOfNulls(PAGE_SEGMENT_SIZE)
+            pageSegments[segmentIndex] = segment
+        }
+
+        val pageIndexInSegment = index and PAGE_SEGMENT_MASK
+        var page = segment[pageIndexInSegment]
+        if (page == null) {
+            page = ByteArray(PAGE_SIZE)
+            segment[pageIndexInSegment] = page
+        }
+        return page
+    }
 
     fun canFetch(pc: UInt): Boolean =
         pc % 4u == 0u && inText(pc) && inText(pc + 3u)
@@ -48,36 +94,95 @@ class ARMv7MemoryState(text: List<Int>, data: ByteArray = byteArrayOf()) {
 
     fun setByte(addr: UInt, value: UByte) {
         requireWritable(addr, 1)
-        dataMap[addr] = value
+        val address = addr.toInt()
+        val page = writablePage(pageIndex(address))
+        page[pageOffset(address)] = value.toByte()
     }
 
     fun setHalf(addr: UInt, value: UShort) {
         requireWritable(addr, 2)
-        dataMap[addr] = (value and 0xFFu).toUByte()
-        dataMap[addr + 1u] = (value.toInt() ushr 8).toUByte()
+
+        val address = addr.toInt()
+        val offset = pageOffset(address)
+        if (offset <= PAGE_SIZE - 2) {
+            val page = writablePage(pageIndex(address))
+            page[offset] = value.toByte()
+            page[offset + 1] = (value.toInt() ushr 8).toByte()
+            return
+        }
+
+        setByte(addr, (value.toInt() and 0xFF).toUByte())
+        setByte(addr + 1u, (value.toInt() ushr 8).toUByte())
     }
 
     fun setWord(addr: UInt, value: UInt) {
         requireWritable(addr, 4)
-        dataMap[addr] = (value and 0xFFu).toUByte()
-        dataMap[addr + 1u] = (value shr 8 and 0xFFu).toUByte()
-        dataMap[addr + 2u] = (value shr 16 and 0xFFu).toUByte()
-        dataMap[addr + 3u] = (value shr 24 and 0xFFu).toUByte()
+
+        val address = addr.toInt()
+        val offset = pageOffset(address)
+        if (offset <= PAGE_SIZE - 4) {
+            val page = writablePage(pageIndex(address))
+            page[offset] = value.toByte()
+            page[offset + 1] = (value shr 8).toByte()
+            page[offset + 2] = (value shr 16).toByte()
+            page[offset + 3] = (value shr 24).toByte()
+            return
+        }
+
+        setByte(addr, (value and 0xFFu).toUByte())
+        setByte(addr + 1u, (value shr 8 and 0xFFu).toUByte())
+        setByte(addr + 2u, (value shr 16 and 0xFFu).toUByte())
+        setByte(addr + 3u, (value shr 24 and 0xFFu).toUByte())
     }
 
-    fun getByte(addr: UInt): UByte = when {
-        inText(addr) -> textByte(addr)
-        inWritable(addr) -> dataMap[addr] ?: 0u
-        else -> 0u
+    fun getByte(addr: UInt): UByte {
+        if (inText(addr)) return textByte(addr)
+        if (!inWritable(addr)) return 0u
+
+        val address = addr.toInt()
+        val page = pageAt(pageIndex(address)) ?: return 0u
+        return page[pageOffset(address)].toUByte()
     }
 
     fun getHalf(addr: UInt): UShort {
+        if (inWritable(addr) && inWritable(addr + 1u)) {
+            val address = addr.toInt()
+            val offset = pageOffset(address)
+            if (offset <= PAGE_SIZE - 2) {
+                val page = pageAt(pageIndex(address)) ?: return 0u
+                val lo = page[offset].toInt() and 0xFF
+                val hi = page[offset + 1].toInt() and 0xFF
+                return (hi shl 8 or lo).toUShort()
+            }
+        }
+
         val lo = getByte(addr).toUShort()
         val hi = getByte(addr + 1u).toUShort()
         return (hi.toInt() shl 8 or lo.toInt()).toUShort()
     }
 
     fun getWord(addr: UInt): UInt {
+        // Aligned text reads are the common case for constants loaded with `ldr =value`.
+        if (inText(addr) && inText(addr + 3u)) {
+            val offset = (addr - ARMv7AddressSpace.TEXT_BASE.addr).toInt()
+            if (offset and 3 == 0) {
+                return textWords[offset ushr 2].toUInt()
+            }
+        }
+
+        if (inWritable(addr) && inWritable(addr + 3u)) {
+            val address = addr.toInt()
+            val offset = pageOffset(address)
+            if (offset <= PAGE_SIZE - 4) {
+                val page = pageAt(pageIndex(address)) ?: return 0u
+                val b0 = page[offset].toInt() and 0xFF
+                val b1 = page[offset + 1].toInt() and 0xFF
+                val b2 = page[offset + 2].toInt() and 0xFF
+                val b3 = page[offset + 3].toInt() and 0xFF
+                return (b0 or (b1 shl 8) or (b2 shl 16) or (b3 shl 24)).toUInt()
+            }
+        }
+
         val b0 = getByte(addr).toUInt()
         val b1 = getByte(addr + 1u).toUInt()
         val b2 = getByte(addr + 2u).toUInt()
@@ -90,5 +195,21 @@ class ARMv7MemoryState(text: List<Int>, data: ByteArray = byteArrayOf()) {
             throw EmulationException("Cannot fetch instruction at 0x${pc.toString(16).uppercase()}")
         }
         return textWords[((pc - ARMv7AddressSpace.TEXT_BASE.addr) / 4u).toInt()]
+    }
+
+    private companion object {
+        const val PAGE_SIZE = 4096
+        const val PAGE_SHIFT = 12
+        const val PAGE_OFFSET_MASK = PAGE_SIZE - 1
+
+        const val PAGE_SEGMENT_SHIFT = 10
+        const val PAGE_SEGMENT_SIZE = 1 shl PAGE_SEGMENT_SHIFT
+        const val PAGE_SEGMENT_MASK = PAGE_SEGMENT_SIZE - 1
+
+        /**
+         * The writable window is [DATA_BASE, STACK_TOP), i.e. 0x7000_0000 bytes or 458,752 pages.
+         * With 1,024 pages per segment this needs 448 segments; 512 leaves a little headroom.
+         */
+        const val PAGE_SEGMENT_COUNT = 512
     }
 }
