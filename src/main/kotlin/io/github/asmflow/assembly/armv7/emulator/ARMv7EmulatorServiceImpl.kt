@@ -20,6 +20,9 @@ class ARMv7EmulatorServiceImpl(private val project: Project) : ARMv7EmulatorServ
     @Volatile
     private var memoryWindow: MemoryWindow? = null
 
+    @Volatile
+    private var lastSnapshot: EmulatorSnapshot? = null
+
     private val running = AtomicBoolean(false)
     private val version = AtomicLong()
 
@@ -27,6 +30,7 @@ class ARMv7EmulatorServiceImpl(private val project: Project) : ARMv7EmulatorServ
         check(running.compareAndSet(false, true)) { "An ARMv7 program is already running in this project" }
 
         stopRequested = false
+        lastSnapshot = null
         emulator.reset(program, host)
         status = EmulatorStatus.RUNNING
         publish()
@@ -68,10 +72,17 @@ class ARMv7EmulatorServiceImpl(private val project: Project) : ARMv7EmulatorServ
 
     override fun setMemoryWindow(base: Int, words: Int) {
         memoryWindow = MemoryWindow(base, words.coerceAtLeast(0))
+        // The cached snapshot was captured for the previous window; make the next caller
+        // capture a fresh one.
+        lastSnapshot = null
     }
 
-    override fun snapshot(): EmulatorSnapshot =
-        emulator.snapshot(status, version.get(), memoryWindow)
+    override fun snapshot(): EmulatorSnapshot {
+        lastSnapshot?.let { return it }
+        val snapshot = emulator.snapshot(status, version.get(), memoryWindow)
+        lastSnapshot = snapshot
+        return snapshot
+    }
 
     /**
      * Captures a snapshot on the emulation thread and delivers it on the EDT. Never hands live
@@ -81,6 +92,7 @@ class ARMv7EmulatorServiceImpl(private val project: Project) : ARMv7EmulatorServ
         if (project.isDisposed) return
 
         val snapshot = emulator.snapshot(status, version.incrementAndGet(), memoryWindow)
+        lastSnapshot = snapshot
         ApplicationManager.getApplication().invokeLater({
             if (!project.isDisposed) {
                 project.messageBus
