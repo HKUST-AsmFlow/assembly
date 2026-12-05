@@ -15,7 +15,7 @@ import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.psi.PsiManager
 import io.github.asmflow.assembly.armv7.assembler.ARMv7Assembler
 import io.github.asmflow.assembly.armv7.assembler.AssembledProgram
-import io.github.asmflow.assembly.armv7.emulator.ARMv7Emulator
+import io.github.asmflow.assembly.armv7.emulator.ARMv7EmulatorService
 import io.github.asmflow.assembly.armv7.emulator.ARMv7SyscallHandler
 import io.github.asmflow.assembly.armv7.toolWindows.register.ARMv7RegisterViewToolWindowFactory
 import io.github.asmflow.assembly.armv7.assembler.AssemblerError
@@ -48,38 +48,37 @@ class AssemblyRunProfileState(
         val console = consoleBuilder.console
         console.print("Assembling ${scriptVirtualFile.name}...\n", ConsoleViewContentType.NORMAL_OUTPUT)
 
-        val processHandler = AssemblyEmulatorProcessHandler {
-            when (config.getEmulatorFlavour()) {
-                AssemblyRunConfigurationOptions.EmulatorFlavour.ARMv7 -> {
-                    val assembler = ARMv7Assembler(console)
-                    val result = ApplicationManager.getApplication().runReadAction<AssemblerResult<AssembledProgram, List<AssemblerError>>> {
-                        return@runReadAction assembler.assemble(listOf(psiFile))
-                    }
+        val emulatorService = environment.project.getService(ARMv7EmulatorService::class.java)
+        val processHandler = AssemblyEmulatorProcessHandler(
+            runEmulation = {
+                when (config.getEmulatorFlavour()) {
+                    AssemblyRunConfigurationOptions.EmulatorFlavour.ARMv7 -> {
+                        val assembler = ARMv7Assembler(console)
+                        val result = ApplicationManager.getApplication().runReadAction<AssemblerResult<AssembledProgram, List<AssemblerError>>> {
+                            return@runReadAction assembler.assemble(listOf(psiFile))
+                        }
 
-                    if (!result.isErr()) {
-                        val host = object : ARMv7SyscallHandler {
-                            override fun write(fd: Int, text: String) {
-                                val type = if (fd == 2) ProcessOutputTypes.STDERR else ProcessOutputTypes.STDOUT
-                                notifyTextAvailable(text, type)
+                        if (!result.isErr()) {
+                            val host = object : ARMv7SyscallHandler {
+                                override fun write(fd: Int, text: String) {
+                                    val type = if (fd == 2) ProcessOutputTypes.STDERR else ProcessOutputTypes.STDOUT
+                                    notifyTextAvailable(text, type)
+                                }
                             }
-                        }
 
-                        val emulator = ARMv7Emulator(environment.project, result.unwrap(), host)
-                        while (emulator.inBounds() && !isProcessTerminating) {
-                            emulator.forward()
+                            exitCode = emulatorService.run(result.unwrap(), host)
+                        } else {
+                            val messages = ApplicationManager.getApplication().runReadAction<List<String>> {
+                                result.unwrapErr().map { formatAssemblerError(scriptVirtualFile.name, it) }
+                            }
+                            messages.forEach { notifyTextAvailable(it, ProcessOutputTypes.STDERR) }
+                            exitCode = 1
                         }
-
-                        emulator.exitCode?.let { exitCode = it }
-                    } else {
-                        val messages = ApplicationManager.getApplication().runReadAction<List<String>> {
-                            result.unwrapErr().map { formatAssemblerError(scriptVirtualFile.name, it) }
-                        }
-                        messages.forEach { notifyTextAvailable(it, ProcessOutputTypes.STDERR) }
-                        exitCode = 1
                     }
                 }
-            }
-        }
+            },
+            stopEmulation = { emulatorService.stop() },
+        )
         console.attachToProcess(processHandler)
         processHandler.startNotify()
 

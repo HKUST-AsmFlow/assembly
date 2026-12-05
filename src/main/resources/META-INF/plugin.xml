@@ -18,6 +18,9 @@
     </actions>
 
     <extensions defaultExtensionNs="com.intellij">
+        <projectService
+            serviceInterface="io.github.asmflow.assembly.armv7.emulator.ARMv7EmulatorService"
+            serviceImplementation="io.github.asmflow.assembly.armv7.emulator.ARMv7EmulatorServiceImpl" />
         <annotator language="ARMv7_ASM"
             implementationClass="io.github.asmflow.assembly.armv7.annotation.ARMv7InstructionAnnotator" />
         <colorSettingsPage implementation="io.github.asmflow.assembly.armv7.options.ARMv7ColorSettingsPage" />

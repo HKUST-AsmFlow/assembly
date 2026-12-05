@@ -1,15 +1,13 @@
 package io.github.asmflow.assembly.armv7.toolWindows.register
 
-import io.github.asmflow.assembly.armv7.assembler.encoder.ARMv7DataProcessingEncoder.toInt
-import io.github.asmflow.assembly.armv7.emulator.ARMv7RegisterState
+import io.github.asmflow.assembly.armv7.emulator.EmulatorSnapshot
 import io.github.asmflow.assembly.armv7.toolWindows.ARMv7ViewNumberRepresentation
 import javax.swing.table.AbstractTableModel
 
 class ARMv7RegisterViewTableModel(
-    initialRegisters: ARMv7RegisterState,
     var base: ARMv7ViewNumberRepresentation
 ) : AbstractTableModel() {
-    private var registers: ARMv7RegisterState = initialRegisters
+    private var snapshot: EmulatorSnapshot? = null
 
     fun setNumberRepresentation(repr: ARMv7ViewNumberRepresentation) {
         if (base == repr) return
@@ -42,19 +40,18 @@ class ARMv7RegisterViewTableModel(
             }
 
             1 -> {
+                val current = snapshot
                 when (rowIndex) {
-                    16 -> registers.getCPSR().N.toInt()
-                    17 -> registers.getCPSR().Z.toInt()
-                    18 -> registers.getCPSR().C.toInt()
-                    19 -> registers.getCPSR().V.toInt()
+                    16 -> if (current?.flags?.n == true) 1 else 0
+                    17 -> if (current?.flags?.z == true) 1 else 0
+                    18 -> if (current?.flags?.c == true) 1 else 0
+                    19 -> if (current?.flags?.v == true) 1 else 0
                     else -> when (base) {
                         ARMv7ViewNumberRepresentation.Hexadecimal -> "0x%08X".format(
-                            registers.get(
-                                rowIndex
-                            )
+                            current?.register(rowIndex) ?: 0
                         )
 
-                        ARMv7ViewNumberRepresentation.Decimal -> registers.get(rowIndex)
+                        ARMv7ViewNumberRepresentation.Decimal -> current?.register(rowIndex) ?: 0
                     }
                 }
             }
@@ -70,9 +67,8 @@ class ARMv7RegisterViewTableModel(
         super.setValueAt(aValue, rowIndex, columnIndex)
     }
 
-    fun updateRegisterData(newRegisters: ARMv7RegisterState) {
-        registers = newRegisters
-
+    fun updateState(newSnapshot: EmulatorSnapshot) {
+        snapshot = newSnapshot
         fireTableDataChanged()
     }
 }

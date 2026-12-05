@@ -16,7 +16,7 @@ class ARMv7MemoryViewToolWindowStartingAddressDropdownAction(model: ARMv7MemoryV
     init {
         comboBox.addActionListener {
             val location = comboBox.selectedItem as? ARMv7AddressSpace ?: return@addActionListener
-            model.setBaseAddress(location.addr)
+            model.setBaseAddress(location.addr.toInt())
         }
     }
 

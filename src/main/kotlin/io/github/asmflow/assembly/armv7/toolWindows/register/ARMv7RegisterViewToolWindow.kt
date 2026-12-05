@@ -6,7 +6,7 @@ import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.table.JBTable
 import com.intellij.util.ui.JBUI
-import io.github.asmflow.assembly.armv7.emulator.ARMv7RegisterState
+import io.github.asmflow.assembly.armv7.emulator.EmulatorSnapshot
 import io.github.asmflow.assembly.armv7.toolWindows.ARMv7ViewNumberRepresentation
 import javax.swing.JPanel
 import javax.swing.JTable
@@ -15,7 +15,7 @@ class ARMv7RegisterViewToolWindow {
     private val numberRepresentationProperty = PropertyGraph().property(ARMv7ViewNumberRepresentation.Hexadecimal)
     private var repr by numberRepresentationProperty
     private val tableModel =
-        ARMv7RegisterViewTableModel(ARMv7RegisterState(), repr)
+        ARMv7RegisterViewTableModel(repr)
     private val table = JBTable(tableModel)
     private val contentPanel: JPanel
 
@@ -55,7 +55,7 @@ class ARMv7RegisterViewToolWindow {
         return contentPanel
     }
 
-    fun updateState(registers: ARMv7RegisterState) {
-        tableModel.updateRegisterData(registers)
+    fun updateState(snapshot: EmulatorSnapshot) {
+        tableModel.updateState(snapshot)
     }
 }
