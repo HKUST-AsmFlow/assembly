@@ -107,8 +107,16 @@ object ARMv7WordDataDirectiveHandler : ARMv7DirectiveHandler {
         symbols: Map<String, UInt>,
         errors: MutableList<AssemblerError>
     ) {
+        // A label stands for its address (`.word a, b` builds a pointer table)
         val values = directive.parameters.map {
-            (it as ARMv7DirectiveParameter.Number).value
+            when (it) {
+                is ARMv7DirectiveParameter.Number -> it.value
+                is ARMv7DirectiveParameter.Label -> symbols[it.value]?.toInt() ?: run {
+                    errors.add(AssemblerError("undefined symbol ${it.value}", it.element))
+                    return
+                }
+                is ARMv7DirectiveParameter.StringLit -> error("rejected in size()")
+            }
         }
         values.withIndex().find { it.value !in -Int.MIN_VALUE..UInt.MAX_VALUE.toLong() }?.let { (i, _) ->
             errors.add(
@@ -137,7 +145,7 @@ object ARMv7WordDataDirectiveHandler : ARMv7DirectiveHandler {
             errors.add(AssemblerError("no parameters passed to half word directive", directive))
             return null
         }
-        parameters.find { it !is ARMv7DirectiveParameter.Number }?.let {
+        parameters.find { it is ARMv7DirectiveParameter.StringLit }?.let {
             errors.add(AssemblerError("invalid parameter type in word directive", it.element))
             return null
         }
