@@ -8,21 +8,24 @@ import java.io.OutputStream
 class AssemblyEmulatorProcessHandler(
     private val runEmulation: AssemblyEmulatorProcessHandler.() -> Unit,
     private val stopEmulation: () -> Unit = {},
+    private val processInput: OutputStream? = null,
 ) : ProcessHandler() {
     @Volatile
     var exitCode: Int = 0
 
     override fun detachIsDefault(): Boolean = true
 
-    override fun getProcessInput(): OutputStream? = null
+    override fun getProcessInput(): OutputStream? = processInput
 
     override fun destroyProcessImpl() {
         stopEmulation()
+        processInput?.close()
         notifyProcessTerminated(exitCode)
     }
 
     override fun detachProcessImpl() {
         stopEmulation()
+        processInput?.close()
         notifyProcessTerminated(exitCode)
     }
 
