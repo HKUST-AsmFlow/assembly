@@ -3,6 +3,7 @@ package io.github.asmflow.assembly.armv7.emulator
 enum class EmulatorStatus {
     IDLE,
     RUNNING,
+    WAITING_FOR_INPUT,
     PAUSED,
     TERMINATED,
     ERROR

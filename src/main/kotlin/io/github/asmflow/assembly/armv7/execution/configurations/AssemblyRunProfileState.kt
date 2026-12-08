@@ -16,7 +16,8 @@ import com.intellij.psi.PsiManager
 import io.github.asmflow.assembly.armv7.assembler.ARMv7Assembler
 import io.github.asmflow.assembly.armv7.assembler.AssembledProgram
 import io.github.asmflow.assembly.armv7.emulator.ARMv7EmulatorService
-import io.github.asmflow.assembly.armv7.emulator.ARMv7SyscallHandler
+import io.github.asmflow.assembly.armv7.emulator.ConsoleInputBuffer
+import io.github.asmflow.assembly.armv7.emulator.IDEAProcessSyscallHandler
 import io.github.asmflow.assembly.armv7.toolWindows.register.ARMv7RegisterViewToolWindowFactory
 import io.github.asmflow.assembly.armv7.assembler.AssemblerError
 import io.github.asmflow.assembly.armv7.assembler.AssemblerResult
@@ -49,6 +50,7 @@ class AssemblyRunProfileState(
         console.print("Assembling ${scriptVirtualFile.name}...\n", ConsoleViewContentType.NORMAL_OUTPUT)
 
         val emulatorService = environment.project.getService(ARMv7EmulatorService::class.java)
+        val consoleInput = ConsoleInputBuffer()
         val processHandler = AssemblyEmulatorProcessHandler(
             runEmulation = {
                 when (config.getEmulatorFlavour()) {
@@ -59,13 +61,7 @@ class AssemblyRunProfileState(
                         }
 
                         if (!result.isErr()) {
-                            val host = object : ARMv7SyscallHandler {
-                                override fun write(fd: Int, text: String) {
-                                    val type = if (fd == 2) ProcessOutputTypes.STDERR else ProcessOutputTypes.STDOUT
-                                    notifyTextAvailable(text, type)
-                                }
-                            }
-
+                            val host = IDEAProcessSyscallHandler(this, consoleInput, emulatorService)
                             exitCode = emulatorService.run(result.unwrap(), host)
                         } else {
                             val messages = ApplicationManager.getApplication().runReadAction<List<String>> {
@@ -77,7 +73,11 @@ class AssemblyRunProfileState(
                     }
                 }
             },
-            stopEmulation = { emulatorService.stop() },
+            stopEmulation = {
+                emulatorService.stop()
+                consoleInput.close()
+            },
+            processInput = consoleInput.asOutputStream(),
         )
         console.attachToProcess(processHandler)
         processHandler.startNotify()

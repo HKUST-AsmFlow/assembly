@@ -51,5 +51,5 @@
 ### Syscalls currently supported by emulator
 Linux ARM EABI convention: syscall number in r7, arguments in r0-r2, result in r0 (the `SVC` immediate is ignored).
 - [x] exit (r7 = 1), exit code taken from r0
+- [x] read (r7 = 3), fd 0 only; blocks until console input or EOF
 - [x] write (r7 = 4), fd 1 (stdout) and fd 2 (stderr) only
-- [ ] read

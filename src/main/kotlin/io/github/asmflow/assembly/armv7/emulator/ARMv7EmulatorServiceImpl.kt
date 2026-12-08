@@ -28,6 +28,9 @@ class ARMv7EmulatorServiceImpl(private val project: Project) : ARMv7EmulatorServ
     @Volatile
     private var lastSnapshot: EmulatorSnapshot? = null
 
+    @Volatile
+    private var activeHost: ARMv7SyscallHandler? = null
+
     /**
      * Serialises the short "machine is quiescent" sections (run start and idle snapshot capture)
      * against the UI requesting a snapshot. The instruction loop itself never takes this lock.
@@ -42,6 +45,7 @@ class ARMv7EmulatorServiceImpl(private val project: Project) : ARMv7EmulatorServ
 
         stopRequested = false
         publishRequested = false
+        activeHost = host
 
         // A timer only raises a flag. Snapshots are still captured on the emulation thread at an
         // instruction boundary, so the update rate no longer depends on how fast instructions run.
@@ -84,16 +88,33 @@ class ARMv7EmulatorServiceImpl(private val project: Project) : ARMv7EmulatorServ
         } finally {
             publishTask.cancel(false)
             publishTimer.shutdownNow()
+            activeHost = null
             running.set(false)
         }
     }
 
     override fun stop() {
         stopRequested = true
+        // A guest may be blocked inside read(); wake it so the run loop can observe stopRequested.
+        activeHost?.cancelBlockingRead()
     }
 
     override fun requestPublish() {
         publishRequested = true
+    }
+
+    override fun enterWaitingForInput() {
+        if (status != EmulatorStatus.RUNNING) return
+
+        status = EmulatorStatus.WAITING_FOR_INPUT
+        publish()
+    }
+
+    override fun leaveWaitingForInput() {
+        if (status != EmulatorStatus.WAITING_FOR_INPUT) return
+
+        status = EmulatorStatus.RUNNING
+        publish()
     }
 
     override fun setMemoryWindow(base: Int, words: Int) {
