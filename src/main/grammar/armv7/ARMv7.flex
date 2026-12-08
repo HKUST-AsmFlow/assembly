@@ -19,7 +19,7 @@ WHITE_SPACE = [ \t]+
 
 COMMENT = @.*
 DIRECTIVE = [.]{IDENTIFIER}
-IDENTIFIER = [a-zA-Z_]+
+IDENTIFIER = [a-zA-Z_][a-zA-Z0-9_]*
 
 BINARY_NUMBER = (0)?b[0|1]+
 DECIMAL_NUMBER = [\d]+
@@ -45,6 +45,7 @@ STRING = \"([^\\\"\r\n]|\\[^\r\n])*\"?
   "-" { return MINUS; }
   "+" { return PLUS; }
   "#" { return POUND; }
+  "%" { return PERCENT; }
   "}" { return RBRACE; }
   "]" { return RBRACKET; }
 

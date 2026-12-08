@@ -40,6 +40,7 @@
         LBRACE = "{"
         LBRACKET = "["
         MINUS = "-"
+        PERCENT = "%"
         PLUS = "+"
         POUND = "#"
         RBRACE = "}"
@@ -48,7 +49,7 @@
 }
 
 File ::= Item*
-private Item ::= (LabelWithColon | Instruction | Directive) LINE_FEED | LINE_FEED
+private Item ::= (LabelWithColon Directive? | Instruction | Directive)? LINE_FEED
 
 Register ::= REG {
   mixin = "io.github.asmflow.assembly.armv7.psi.impl.ARMv7RegisterMixinImpl"
@@ -74,7 +75,11 @@ Directive ::= DOT DirectiveName DirectiveParameterList? {
 }
 DirectiveName ::= IDENTIFIER
 DirectiveParameterList ::= Parameter (COMMA Parameter)*
-Parameter ::= Label | Number | StringLiteral
+Parameter ::= IgnoredParameter | Label | DirectiveNumber | StringLiteral
+// `#` is optional in directives (`.word 17`); the sign is kept (`.word -7`)
+DirectiveNumber ::= POUND? Sign? PlainNumberLiteral
+// Only appears in ignored directives: `.type f, %function`, `.arch armv7-a`
+IgnoredParameter ::= PERCENT IDENTIFIER | IDENTIFIER MINUS IDENTIFIER
 
 Instruction ::= Mnemonic Operands? {
   pin = 1
@@ -146,7 +151,8 @@ Number ::= POUND Sign? NumberLiteral {
     "io.github.asmflow.assembly.armv7.psi.ARMv7OperandMixin"
   ]
 }
-private NumberLiteral ::= !<<afterWhitespace>> (BinaryLiteral | DecimalLiteral | HexadecimalLiteral | OctalLiteral)
+private NumberLiteral ::= !<<afterWhitespace>> PlainNumberLiteral
+private PlainNumberLiteral ::= BinaryLiteral | DecimalLiteral | HexadecimalLiteral | OctalLiteral
 
 BinaryLiteral ::= BINARY_NUMBER {
   mixin = "io.github.asmflow.assembly.armv7.psi.impl.ARMv7BinaryNumberMixinImpl"
