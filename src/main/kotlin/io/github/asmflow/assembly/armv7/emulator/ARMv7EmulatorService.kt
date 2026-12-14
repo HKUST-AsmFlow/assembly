@@ -39,6 +39,17 @@ interface ARMv7EmulatorService {
     fun requestPublish()
 
     /**
+     * Marks the run as waiting for console input. Must be called on the emulation thread.
+     */
+    fun enterWaitingForInput()
+
+    /**
+     * Marks the run as running again after [enterWaitingForInput]. Must be called on the
+     * emulation thread.
+     */
+    fun leaveWaitingForInput()
+
+    /**
      * Captures the current state. Safe while the machine is paused or terminated.
      */
     fun snapshot(): EmulatorSnapshot

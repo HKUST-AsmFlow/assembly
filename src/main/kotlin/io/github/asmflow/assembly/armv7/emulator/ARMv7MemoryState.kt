@@ -98,8 +98,17 @@ class ARMv7MemoryState(text: List<Int> = emptyList(), data: ByteArray = byteArra
     fun canFetch(pc: UInt): Boolean =
         pc % 4u == 0u && inText(pc) && inText(pc + 3u)
 
+    /**
+     * Whether [size] bytes starting at [addr] are all writable. A size of 0 is always valid.
+     */
+    fun isWritableRange(addr: UInt, size: Int): Boolean {
+        if (size < 0) return false
+        if (size == 0) return true
+        return inWritable(addr) && inWritable(addr + (size - 1).toUInt())
+    }
+
     private fun requireWritable(addr: UInt, size: Int) {
-        if (!inWritable(addr) || !inWritable(addr + (size - 1).toUInt())) {
+        if (!isWritableRange(addr, size)) {
             throw EmulationException(
                 "Write to non-writable address 0x${addr.toString(16).uppercase()}"
             )

@@ -9,6 +9,19 @@ interface ARMv7SyscallHandler {
      */
     fun write(fd: Int, text: String)
 
+    /**
+     * Reads up to `buffer.size` bytes from [fd]. Blocks until data is available, EOF is reached,
+     * or the run is cancelled.
+     *
+     * Returns the number of bytes copied, 0 on EOF, or a negative errno.
+     */
+    fun read(fd: Int, buffer: ByteArray): Int = -ARMv7Errno.ENOSYS
+
+    /**
+     * Unblocks a pending [read] when the run is stopped.
+     */
+    fun cancelBlockingRead() {}
+
     object None : ARMv7SyscallHandler {
         override fun write(fd: Int, text: String) = Unit
     }
