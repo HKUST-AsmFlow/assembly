@@ -49,7 +49,8 @@
 }
 
 File ::= Item*
-private Item ::= (LabelWithColon Directive? | Instruction | Directive)? LINE_FEED
+// The last line may end at the end of the file instead of a newline
+private Item ::= (LabelWithColon Directive? | Instruction | Directive) (LINE_FEED | <<eof>>) | LINE_FEED
 
 Register ::= REG {
   mixin = "io.github.asmflow.assembly.armv7.psi.impl.ARMv7RegisterMixinImpl"
