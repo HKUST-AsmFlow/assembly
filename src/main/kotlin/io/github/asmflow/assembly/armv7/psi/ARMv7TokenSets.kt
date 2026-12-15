@@ -16,5 +16,5 @@ object ARMv7TokenSets {
 
     val SHIFT_TYPES = TokenSet.create(SHIFT_TYPE)
 
-    val STRINGS = TokenSet.create(STRING)
+    val STRINGS = TokenSet.create(STRING, CHARACTER)
 }
