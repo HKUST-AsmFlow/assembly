@@ -191,7 +191,13 @@ class ARMv7Assembler(console: ConsoleView) : Assembler(console) {
         }
 
         val handler = result.unwrap()
-        val n = handler.size(directive, ctx, errors) ?: return
+        // A bad parameter value (e.g. `.byte 'ab'`) throws while it is read; report it like any other error
+        val sized = resultOfException { handler.size(directive, ctx, errors) }
+        if (sized.isErr()) {
+            errors.add(AssemblerError(sized.unwrapErr().message.orEmpty(), directive))
+            return
+        }
+        val n = sized.unwrap() ?: return
 
         if (n > 0) ctx.advanceData(n)
     }
@@ -220,7 +226,10 @@ class ARMv7Assembler(console: ConsoleView) : Assembler(console) {
         }
 
         val handler = result.unwrap()
-        handler.emit(directive, ctx, symbols, errors)
+        val emitted = resultOfException { handler.emit(directive, ctx, symbols, errors) }
+        if (emitted.isErr()) {
+            errors.add(AssemblerError(emitted.unwrapErr().message.orEmpty(), directive))
+        }
     }
 
     private fun emitInstruction(
