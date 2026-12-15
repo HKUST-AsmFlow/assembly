@@ -95,8 +95,8 @@ class ARMv7EmulatorServiceImpl(private val project: Project) : ARMv7EmulatorServ
 
     override fun stop() {
         stopRequested = true
-        // A guest may be blocked inside read(); wake it so the run loop can observe stopRequested.
-        activeHost?.cancelBlockingRead()
+        // A guest may be blocked inside read() or sleep; wake it so the run loop can observe stopRequested.
+        activeHost?.cancelBlockingCalls()
     }
 
     override fun requestPublish() {

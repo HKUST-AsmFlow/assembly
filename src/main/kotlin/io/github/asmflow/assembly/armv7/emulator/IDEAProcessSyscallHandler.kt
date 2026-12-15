@@ -2,6 +2,8 @@ package io.github.asmflow.assembly.armv7.emulator
 
 import com.intellij.execution.process.ProcessOutputTypes
 import io.github.asmflow.assembly.armv7.execution.process.AssemblyEmulatorProcessHandler
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Console-backed syscall host for a single run.
@@ -11,6 +13,9 @@ class IDEAProcessSyscallHandler(
     private val input: ConsoleInputBuffer,
     private val service: ARMv7EmulatorService,
 ) : ARMv7SyscallHandler {
+    /** Released when the run is stopped, so a pending [sleep] returns early. */
+    private val stopped = CountDownLatch(1)
+
     override fun write(fd: Int, text: String) {
         val type = if (fd == STDERR) ProcessOutputTypes.STDERR else ProcessOutputTypes.STDOUT
         handler.notifyTextAvailable(text, type)
@@ -31,7 +36,12 @@ class IDEAProcessSyscallHandler(
         }
     }
 
-    override fun cancelBlockingRead() {
+    override fun sleep(ms: Int) {
+        stopped.await(ms.toLong(), TimeUnit.MILLISECONDS)
+    }
+
+    override fun cancelBlockingCalls() {
+        stopped.countDown()
         input.cancel()
     }
 

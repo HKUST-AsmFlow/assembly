@@ -1,0 +1,86 @@
+@ AsmFlow services (`svc #N`, N != 0): a number-guessing game.
+@ Uses print_int (1), print_string (4), read_int (5), read_string (8), print_char (11),
+@ read_char (12), time_ms (30), sleep (32) and random_range (42).
+@
+@ Interactive: type your name, then guesses between 1 and 100. Answer `n` to quit.
+@ Expected: exit code 0.
+@ To check the runtime error, type `abc` as a guess -> read_int: "abc" is not an integer
+
+.data
+ask_name:  .asciz "What's your name? "
+hello:     .asciz "Hi, "
+ask_guess: .asciz "Guess (1-100): "
+higher:    .asciz "Higher\n"
+lower:     .asciz "Lower\n"
+got_it:    .asciz "Got it in "
+tries_end: .asciz " tries, "
+again:     .asciz "Play again? (y/n) "
+name:      .space 32
+
+.text
+.global main
+main:
+  ldr r0, =ask_name
+  svc #4                    @ print_string
+  ldr r0, =name
+  mov r1, #32
+  svc #8                    @ read_string: keeps the newline
+  ldr r0, =hello
+  svc #4
+  ldr r0, =name
+  svc #4                    @ "Hi, <name>\n"
+
+new_game:
+  mov r0, #100
+  svc #42                   @ random_range: 0..99
+  add r4, r0, #1            @ r4 = secret, 1..100
+  mov r5, #0                @ r5 = tries
+  svc #30                   @ time_ms: r0 = low word
+  mov r6, r0                @ r6 = start time
+
+guess_loop:
+  ldr r0, =ask_guess
+  svc #4
+  svc #5                    @ read_int -> r0
+  add r5, r5, #1
+  cmp r0, r4
+  beq correct
+  ldr r1, =higher
+  ldr r2, =lower
+  movlt r0, r1
+  movgt r0, r2
+  svc #4
+  b guess_loop
+
+correct:
+  ldr r0, =got_it
+  svc #4
+  mov r0, r5
+  svc #1                    @ print_int
+  ldr r0, =tries_end
+  svc #4
+  ldr r0, =name
+  svc #4
+
+  mov r0, #10
+  svc #32                   @ sleep 10 ms
+  svc #30
+  sub r0, r0, r6            @ elapsed ms since the game started
+  cmp r0, #10
+  movlo r0, #1              @ exit 1 if less than the 10 ms slept
+  blo done
+
+  ldr r0, =again
+  svc #4
+  svc #12                   @ read_char
+  mov r7, r0
+  svc #12                   @ read_char again: drop the newline after the answer
+  mov r0, #'\n'
+  svc #11                   @ print_char: a newline
+  cmp r7, #'y'
+  beq new_game
+  mov r0, #0
+
+done:
+  mov r7, #1
+  svc #0                    @ exit
