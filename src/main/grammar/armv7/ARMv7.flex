@@ -27,6 +27,8 @@ HEXADECIMAL_NUMBER = (0)?x[0-9a-fA-F]+
 OCTAL_NUMBER = (0)?o[0-7]+
 
 STRING = \"([^\\\"\r\n]|\\[^\r\n])*\"?
+// Any quoted text, so `'ab'` reaches the parser and gets a clear "single character" error
+CHARACTER = '([^\\'\r\n]|\\[^\r\n])*'
 
 %%
 
@@ -75,6 +77,7 @@ STRING = \"([^\\\"\r\n]|\\[^\r\n])*\"?
 
   {IDENTIFIER} { return IDENTIFIER; }
   {STRING} { return STRING; }
+  {CHARACTER} { return CHARACTER; }
 }
 
 [^] { return BAD_CHARACTER; }
