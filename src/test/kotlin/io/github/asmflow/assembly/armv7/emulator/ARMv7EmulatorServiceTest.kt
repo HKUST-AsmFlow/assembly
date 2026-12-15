@@ -72,7 +72,7 @@ class ARMv7EmulatorServiceTest : BasePlatformTestCase() {
                 }
             }
 
-            override fun cancelBlockingRead() {
+            override fun cancelBlockingCalls() {
                 release.countDown()
             }
         }

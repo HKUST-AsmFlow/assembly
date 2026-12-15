@@ -21,6 +21,7 @@
         IDENTIFIER = "identifier"
         LINE_FEED = "lf"
         STRING = "string"
+        CHARACTER = "character"
 
         // numbers
         BINARY_NUMBER = "binary number"
@@ -49,7 +50,8 @@
 }
 
 File ::= Item*
-private Item ::= (LabelWithColon Directive? | Instruction | Directive)? LINE_FEED
+// The last line may end at the end of the file instead of a newline
+private Item ::= (LabelWithColon Directive? | Instruction | Directive) (LINE_FEED | <<eof>>) | LINE_FEED
 
 Register ::= REG {
   mixin = "io.github.asmflow.assembly.armv7.psi.impl.ARMv7RegisterMixinImpl"
@@ -152,7 +154,7 @@ Number ::= POUND Sign? NumberLiteral {
   ]
 }
 private NumberLiteral ::= !<<afterWhitespace>> PlainNumberLiteral
-private PlainNumberLiteral ::= BinaryLiteral | DecimalLiteral | HexadecimalLiteral | OctalLiteral
+private PlainNumberLiteral ::= BinaryLiteral | DecimalLiteral | HexadecimalLiteral | OctalLiteral | CharacterLiteral
 
 BinaryLiteral ::= BINARY_NUMBER {
   mixin = "io.github.asmflow.assembly.armv7.psi.impl.ARMv7BinaryNumberMixinImpl"
@@ -168,6 +170,12 @@ HexadecimalLiteral ::= HEXADECIMAL_NUMBER {
 }
 OctalLiteral ::= OCTAL_NUMBER {
   mixin = "io.github.asmflow.assembly.armv7.psi.impl.ARMv7OctalNumberMixinImpl"
+  implements = "io.github.asmflow.assembly.armv7.psi.ARMv7NumberMixin"
+}
+
+// `'y'` or `'\n'`: the character's code, usable anywhere a number is
+CharacterLiteral ::= CHARACTER {
+  mixin = "io.github.asmflow.assembly.armv7.psi.impl.ARMv7CharacterLiteralMixinImpl"
   implements = "io.github.asmflow.assembly.armv7.psi.ARMv7NumberMixin"
 }
 

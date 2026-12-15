@@ -18,9 +18,14 @@ interface ARMv7SyscallHandler {
     fun read(fd: Int, buffer: ByteArray): Int = -ARMv7Errno.ENOSYS
 
     /**
-     * Unblocks a pending [read] when the run is stopped.
+     * Pauses the program for [ms] milliseconds, or less if the run is stopped.
      */
-    fun cancelBlockingRead() {}
+    fun sleep(ms: Int) = Thread.sleep(ms.toLong())
+
+    /**
+     * Unblocks a pending [read] or [sleep] when the run is stopped.
+     */
+    fun cancelBlockingCalls() {}
 
     object None : ARMv7SyscallHandler {
         override fun write(fd: Int, text: String) = Unit

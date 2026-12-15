@@ -7,8 +7,9 @@ import io.github.asmflow.assembly.armv7.emulator.ARMv7Errno
 import io.github.asmflow.assembly.armv7.emulator.EmulationException
 
 /**
- * Executes `SVC` following the Linux ARM EABI convention: the syscall number is in R7,
- * arguments are in R0-R2, and the result is returned in R0. The instruction's immediate is ignored.
+ * Executes `SVC`. `svc #0` follows the Linux ARM EABI convention: the syscall number is in R7,
+ * arguments are in R0-R2, and the result is returned in R0. Any other immediate is an AsmFlow
+ * service, run by [ARMv7ServiceExecutor].
  */
 class ARMv7SupervisorCallExecutor(
     private val registers: ARMv7RegisterState,
@@ -16,10 +17,18 @@ class ARMv7SupervisorCallExecutor(
     private val host: ARMv7SyscallHandler,
     private val onExit: (exitCode: Int) -> Unit,
 ) {
+    private val services = ARMv7ServiceExecutor(registers, memory, host)
+
     fun execute(raw: Int) {
         // Bits [27:25] = 111 also covers coprocessor instructions; only bit 24 set is SVC.
         if (((raw ushr 24) and 0xF) != 0xF) {
             throw EmulationException("Coprocessor instructions are not supported.")
+        }
+
+        val immediate = raw and 0xFFFFFF
+        if (immediate != 0) {
+            services.execute(immediate)
+            return
         }
 
         when (val number = registers.get(SYSCALL_NUMBER_REGISTER)) {
