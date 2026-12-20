@@ -72,13 +72,14 @@ Time and random
 - [x] 42 random_range: r0 = upper bound, returns a random number in [0, r0)
 
 Screen (320×240, origin at the top left)
-- [ ] 110 image_load: r0 = path (PNG/JPG), returns a handle or -1; loading the same path again returns the same handle
-- [ ] 111 set_background: r0 = image handle, stretched to fill the screen
-- [ ] 112 sprite_create: returns a sprite id; the sprite is invisible until `sprite_set`
-- [ ] 113 sprite_move: r0 = id, r1 = x, r2 = y
-- [ ] 114 sprite_set: r0 = id, r1 = image handle, r2 = flags (bit 0 = flip horizontally, bit 1 = hidden)
-- [ ] 115 text_set: r0 = slot, r1 = x, r2 = y, r3 = string address
-- [ ] 116 present: draws the frame (background, then sprites, then text)
+`image_load` resolves paths inside the project directory only. Handles, sprite ids and text slots are zero-based; `-1` means failure. `present` publishes a frame to the screen tool window.
+- [x] 110 image_load: r0 = path (PNG/JPG), returns a handle or -1; loading the same path again returns the same handle
+- [x] 111 set_background: r0 = image handle, stretched to fill the screen
+- [x] 112 sprite_create: returns a sprite id; the sprite is invisible until `sprite_set`
+- [x] 113 sprite_move: r0 = id, r1 = x, r2 = y
+- [x] 114 sprite_set: r0 = id, r1 = image handle, r2 = flags (bit 0 = flip horizontally, bit 1 = hidden)
+- [x] 115 text_set: r0 = slot, r1 = x, r2 = y, r3 = string address
+- [x] 116 present: draws the frame (background, then sprites, then text)
 
 Input
 - [ ] 120 key_down: r0 = key code, returns 1 if the key is held or was pressed since the last `present`, else 0

@@ -9,6 +9,7 @@ import io.github.asmflow.assembly.armv7.emulator.executor.ARMv7DataProcessingExe
 import io.github.asmflow.assembly.armv7.emulator.executor.ARMv7MemoryExecutor
 import io.github.asmflow.assembly.armv7.emulator.executor.ARMv7MultiplyExecutor
 import io.github.asmflow.assembly.armv7.emulator.executor.ARMv7SupervisorCallExecutor
+import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenHandler
 
 /**
  * Pure ARMv7 machine: registers, memory and instruction execution.
@@ -18,6 +19,7 @@ import io.github.asmflow.assembly.armv7.emulator.executor.ARMv7SupervisorCallExe
  */
 class ARMv7Emulator(
     private var host: ARMv7SyscallHandler = ARMv7SyscallHandler.None,
+    private var screen: ARMv7ScreenHandler = ARMv7ScreenHandler.None,
 ) : Emulator {
     val registers = ARMv7RegisterState()
     val memory = ARMv7MemoryState()
@@ -30,7 +32,7 @@ class ARMv7Emulator(
         private set
 
     private var supervisorCallExecutor =
-        ARMv7SupervisorCallExecutor(registers, memory, host) { exitCode = it }
+        ARMv7SupervisorCallExecutor(registers, memory, host, screen) { exitCode = it }
 
     // Executors and decoders are stateless apart from the state objects they hold, so keep one of
     // each for the lifetime of the emulator instead of allocating them per instruction.
@@ -43,22 +45,45 @@ class ARMv7Emulator(
         resetRegisters()
     }
 
+    @JvmOverloads
     constructor(
         program: AssembledProgram,
         host: ARMv7SyscallHandler = ARMv7SyscallHandler.None,
-    ) : this(host) {
-        reset(program, host)
+    ) : this(program, host, ARMv7ScreenHandler.None)
+
+    constructor(
+        program: AssembledProgram,
+        host: ARMv7SyscallHandler,
+        screen: ARMv7ScreenHandler,
+    ) : this(host, screen) {
+        reset(program, host, screen)
     }
 
     /**
      * Loads [program] and resets the machine to its initial state.
      */
-    fun reset(program: AssembledProgram, host: ARMv7SyscallHandler = this.host) {
+    @JvmOverloads
+    fun reset(
+        program: AssembledProgram,
+        host: ARMv7SyscallHandler = this.host,
+    ) {
+        reset(program, host, this.screen)
+    }
+
+    /**
+     * Loads [program] and resets the machine, switching its console and screen hosts.
+     */
+    fun reset(
+        program: AssembledProgram,
+        host: ARMv7SyscallHandler,
+        screen: ARMv7ScreenHandler,
+    ) {
         this.host = host
+        this.screen = screen
         exitCode = null
         resetRegisters()
         memory.loadProgram(program.text, program.data)
-        supervisorCallExecutor = ARMv7SupervisorCallExecutor(registers, memory, host) { exitCode = it }
+        supervisorCallExecutor = ARMv7SupervisorCallExecutor(registers, memory, host, screen) { exitCode = it }
     }
 
     private fun resetRegisters() {

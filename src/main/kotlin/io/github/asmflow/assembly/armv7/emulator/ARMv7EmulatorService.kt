@@ -1,6 +1,7 @@
 package io.github.asmflow.assembly.armv7.emulator
 
 import io.github.asmflow.assembly.armv7.assembler.AssembledProgram
+import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenHandler
 
 /**
  * Project-level owner of the ARMv7 emulator.
@@ -20,7 +21,11 @@ interface ARMv7EmulatorService {
      * Runs [program] to completion on the calling thread and returns the program's exit code.
      * Only one run may be active at a time.
      */
-    fun run(program: AssembledProgram, host: ARMv7SyscallHandler = ARMv7SyscallHandler.None): Int
+    fun run(
+        program: AssembledProgram,
+        host: ARMv7SyscallHandler = ARMv7SyscallHandler.None,
+        screen: ARMv7ScreenHandler = ARMv7ScreenHandler.None,
+    ): Int
 
     /**
      * Requests that the active run stops. Safe to call from any thread.

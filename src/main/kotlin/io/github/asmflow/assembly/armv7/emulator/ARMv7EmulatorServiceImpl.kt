@@ -4,6 +4,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.project.Project
 import io.github.asmflow.assembly.armv7.assembler.AssembledProgram
+import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenHandler
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -40,7 +41,7 @@ class ARMv7EmulatorServiceImpl(private val project: Project) : ARMv7EmulatorServ
     private val running = AtomicBoolean(false)
     private val version = AtomicLong()
 
-    override fun run(program: AssembledProgram, host: ARMv7SyscallHandler): Int {
+    override fun run(program: AssembledProgram, host: ARMv7SyscallHandler, screen: ARMv7ScreenHandler): Int {
         check(running.compareAndSet(false, true)) { "An ARMv7 program is already running in this project" }
 
         stopRequested = false
@@ -61,7 +62,7 @@ class ARMv7EmulatorServiceImpl(private val project: Project) : ARMv7EmulatorServ
 
         try {
             synchronized(lifecycleLock) {
-                emulator.reset(program, host)
+                emulator.reset(program, host, screen)
                 status = EmulatorStatus.RUNNING
                 // Establish lastSnapshot before the machine is observable as RUNNING, so snapshot()
                 // never has to read live state.

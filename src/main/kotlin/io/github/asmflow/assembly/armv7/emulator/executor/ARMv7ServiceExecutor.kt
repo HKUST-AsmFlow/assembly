@@ -4,6 +4,7 @@ import io.github.asmflow.assembly.armv7.emulator.ARMv7MemoryState
 import io.github.asmflow.assembly.armv7.emulator.ARMv7RegisterState
 import io.github.asmflow.assembly.armv7.emulator.ARMv7SyscallHandler
 import io.github.asmflow.assembly.armv7.emulator.EmulationException
+import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenHandler
 import kotlin.random.Random
 
 /**
@@ -16,6 +17,7 @@ class ARMv7ServiceExecutor(
     private val registers: ARMv7RegisterState,
     private val memory: ARMv7MemoryState,
     private val host: ARMv7SyscallHandler,
+    private val screen: ARMv7ScreenHandler = ARMv7ScreenHandler.None,
 ) {
     fun execute(service: Int) {
         when (service) {
@@ -28,6 +30,19 @@ class ARMv7ServiceExecutor(
             TIME_MS -> timeMs()
             SLEEP -> sleep()
             RANDOM_RANGE -> randomRange()
+            IMAGE_LOAD -> chooseImage()
+            SET_BACKGROUND -> registers.set(0, screen.setBackground(registers.get(0)))
+            SPRITE_CREATE -> registers.set(0, screen.createSprite())
+            SPRITE_MOVE -> registers.set(
+                0,
+                screen.moveSprite(registers.get(0), registers.get(1), registers.get(2))
+            )
+            SPRITE_SET -> registers.set(
+                0,
+                screen.setSprite(registers.get(0), registers.get(1), registers.get(2))
+            )
+            TEXT_SET -> setText()
+            PRESENT -> registers.set(0, screen.present())
             else -> throw EmulationException("Unknown service svc #$service")
         }
     }
@@ -43,6 +58,20 @@ class ARMv7ServiceExecutor(
     private fun printChar() {
         val byte = (registers.get(0) and 0xFF).toByte()
         host.write(STDOUT, String(byteArrayOf(byte), Charsets.UTF_8))
+    }
+
+    private fun chooseImage() {
+        val path = readCString(registers.get(0))
+        registers.set(0, screen.loadImage(path))
+    }
+
+    private fun setText() {
+        val slot = registers.get(0)
+        val x = registers.get(1)
+        val y = registers.get(2)
+        val address = registers.get(3)
+        val text = if (address == 0) null else readCString(address)
+        registers.set(0, screen.setText(slot, x, y, text))
     }
 
     /**
@@ -154,6 +183,14 @@ class ARMv7ServiceExecutor(
         const val TIME_MS = 30
         const val SLEEP = 32
         const val RANDOM_RANGE = 42
+
+        const val IMAGE_LOAD = 110
+        const val SET_BACKGROUND = 111
+        const val SPRITE_CREATE = 112
+        const val SPRITE_MOVE = 113
+        const val SPRITE_SET = 114
+        const val TEXT_SET = 115
+        const val PRESENT = 116
 
         const val STDIN = 0
         const val STDOUT = 1

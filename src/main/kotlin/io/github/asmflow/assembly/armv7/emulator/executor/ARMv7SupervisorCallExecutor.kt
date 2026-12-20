@@ -5,6 +5,7 @@ import io.github.asmflow.assembly.armv7.emulator.ARMv7RegisterState
 import io.github.asmflow.assembly.armv7.emulator.ARMv7SyscallHandler
 import io.github.asmflow.assembly.armv7.emulator.ARMv7Errno
 import io.github.asmflow.assembly.armv7.emulator.EmulationException
+import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenHandler
 
 /**
  * Executes `SVC`. `svc #0` follows the Linux ARM EABI convention: the syscall number is in R7,
@@ -15,9 +16,10 @@ class ARMv7SupervisorCallExecutor(
     private val registers: ARMv7RegisterState,
     private val memory: ARMv7MemoryState,
     private val host: ARMv7SyscallHandler,
+    private val screen: ARMv7ScreenHandler = ARMv7ScreenHandler.None,
     private val onExit: (exitCode: Int) -> Unit,
 ) {
-    private val services = ARMv7ServiceExecutor(registers, memory, host)
+    private val services = ARMv7ServiceExecutor(registers, memory, host, screen)
 
     fun execute(raw: Int) {
         // Bits [27:25] = 111 also covers coprocessor instructions; only bit 24 set is SVC.
