@@ -21,6 +21,9 @@
         <projectService
             serviceInterface="io.github.asmflow.assembly.armv7.emulator.ARMv7EmulatorService"
             serviceImplementation="io.github.asmflow.assembly.armv7.emulator.ARMv7EmulatorServiceImpl" />
+        <projectService
+            serviceInterface="io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenService"
+            serviceImplementation="io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenServiceImpl" />
         <annotator language="ARMv7_ASM"
             implementationClass="io.github.asmflow.assembly.armv7.annotation.ARMv7InstructionAnnotator" />
         <colorSettingsPage implementation="io.github.asmflow.assembly.armv7.options.ARMv7ColorSettingsPage" />
@@ -45,6 +48,8 @@
             icon="AllIcons.Toolwindows.Documentation" anchor="right" id="ARMv7 Mnemonics Documentation" />
         <toolWindow factoryClass="io.github.asmflow.assembly.armv7.toolWindows.register.ARMv7RegisterViewToolWindowFactory"
             icon="AllIcons.Toolwindows.ToolWindowComponents" anchor="right" id="ARMv7 Register View" />
+        <toolWindow factoryClass="io.github.asmflow.assembly.armv7.toolWindows.screen.ARMv7ScreenToolWindowFactory"
+            icon="AllIcons.Toolwindows.ToolWindowComponents" anchor="bottom" id="ARMv7 Screen" />
     </extensions>
 
     <extensions defaultExtensionNs="com.intellij.xdebugger">

@@ -1,0 +1,25 @@
+package io.github.asmflow.assembly.armv7.emulator.screen
+
+import com.intellij.util.messages.Topic
+
+/**
+ * Project-level owner of the emulated screen scene and latest presented frame.
+ */
+interface ARMv7ScreenService : ARMv7ScreenHandler {
+    val currentFrame: ScreenFrame
+    val limits: ScreenLimits
+
+    /**
+     * Clears the scene, image cache and sprites, then publishes a blank frame.
+     */
+    fun reset()
+}
+
+interface ARMv7ScreenNotifier {
+    fun onFramePresented(frame: ScreenFrame) {}
+
+    companion object {
+        @Topic.ProjectLevel
+        val ARMv7_SCREEN_TOPIC = Topic.create("ARMv7ScreenNotifier", ARMv7ScreenNotifier::class.java)
+    }
+}
