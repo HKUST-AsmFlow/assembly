@@ -1,6 +1,7 @@
 package io.github.asmflow.assembly.armv7.emulator.screen
 
-import java.awt.Color
+import com.intellij.ui.JBColor
+import com.intellij.util.ui.ImageUtil
 import java.awt.Font
 import java.awt.image.BufferedImage
 
@@ -22,17 +23,17 @@ class AwtScreenTextRenderer(
     }
 
     private fun renderNew(text: String): ScreenImage {
-        val probe = BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
+        val probe = ImageUtil.createImage(1, 1, BufferedImage.TYPE_INT_ARGB)
         val probeGraphics = probe.createGraphics()
         val metrics = probeGraphics.getFontMetrics(font)
         probeGraphics.dispose()
 
         val width = maxOf(1, metrics.stringWidth(text))
         val height = maxOf(1, metrics.height)
-        val image = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+        val image = ImageUtil.createImage(width, height, BufferedImage.TYPE_INT_ARGB)
         val graphics = image.createGraphics()
         try {
-            graphics.color = Color.WHITE
+            graphics.color = JBColor.WHITE
             graphics.font = font
             graphics.drawString(text, 0, metrics.ascent)
         } finally {
