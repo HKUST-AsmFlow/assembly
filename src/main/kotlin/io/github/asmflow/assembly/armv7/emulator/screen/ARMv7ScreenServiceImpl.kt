@@ -1,8 +1,7 @@
 package io.github.asmflow.assembly.armv7.emulator.screen
 
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.wm.ToolWindowManager
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -75,6 +74,6 @@ class ARMv7ScreenServiceImpl(private val project: Project) : ARMv7ScreenService 
             }
         }
 
-        ApplicationManager.getApplication().invokeLater(deliver, ModalityState.any())
+        ToolWindowManager.getInstance(project).invokeLater(deliver)
     }
 }

@@ -6,7 +6,6 @@ import com.intellij.openapi.wm.ToolWindowFactory
 
 class ARMv7MnemonicDocumentationToolWindowFactory : ToolWindowFactory {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        toolWindow.setStripeShortTitleProvider { "ARMv7 Mnemonics" }
 
         val content = toolWindow.contentManager.factory.createContent(
             ARMv7DocumentationToolWindow.makeContent(),

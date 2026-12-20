@@ -9,7 +9,6 @@ import io.github.asmflow.assembly.armv7.emulator.screen.ScreenFrame
 
 class ARMv7ScreenToolWindowFactory : ToolWindowFactory {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        toolWindow.setStripeShortTitleProvider { "ARMv7 Screen" }
 
         val service = project.getService(ARMv7ScreenService::class.java)
         val screenView = ARMv7ScreenToolWindow()

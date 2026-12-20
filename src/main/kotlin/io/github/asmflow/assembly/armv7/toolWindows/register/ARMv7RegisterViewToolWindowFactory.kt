@@ -9,7 +9,6 @@ import io.github.asmflow.assembly.armv7.emulator.EmulatorStateNotifier
 
 class ARMv7RegisterViewToolWindowFactory : ToolWindowFactory {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        toolWindow.setStripeShortTitleProvider { "ARMv7 Registers" }
 
         val service = project.getService(ARMv7EmulatorService::class.java)
         val registerComponentManager = ARMv7RegisterViewToolWindow()

@@ -1,8 +1,7 @@
 package io.github.asmflow.assembly.armv7.emulator
 
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.wm.ToolWindowManager
 import io.github.asmflow.assembly.armv7.assembler.AssembledProgram
 import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenHandler
 import java.util.concurrent.Executors
@@ -164,12 +163,7 @@ class ARMv7EmulatorServiceImpl(private val project: Project) : ARMv7EmulatorServ
         val snapshot = emulator.snapshot(status, version.incrementAndGet(), memoryWindow)
         lastSnapshot = snapshot
 
-        val application = ApplicationManager.getApplication()
-        if (application.isDispatchThread) {
-            notifyListeners(snapshot)
-        } else {
-            application.invokeLater({ notifyListeners(snapshot) }, ModalityState.any())
-        }
+        ToolWindowManager.getInstance(project).invokeLater { notifyListeners(snapshot) }
     }
 
     private fun notifyListeners(snapshot: EmulatorSnapshot) {
