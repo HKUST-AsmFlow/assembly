@@ -18,6 +18,7 @@ class ScreenState(
 
     private var background: ScreenImage? = null
     private var generation = 0L
+    private var totalDecodedPixels = 0L
 
     fun loadImage(path: String, loader: ScreenImageLoader): Int {
         if (path.isEmpty() || path.length > limits.maxPathLength) return INVALID_HANDLE
@@ -34,8 +35,12 @@ class ScreenState(
 
         if (images.size >= limits.maxImages) return INVALID_HANDLE
 
+        val imagePixels = result.image.width.toLong() * result.image.height
+        if (totalDecodedPixels + imagePixels > limits.maxTotalDecodedPixels) return INVALID_HANDLE
+
         val handle = images.size
         images.add(result.image)
+        totalDecodedPixels += imagePixels
         imageHandlesByPath[result.cacheKey] = handle
         imageHandlesByPath[path] = handle
         return handle
@@ -94,6 +99,7 @@ class ScreenState(
     fun reset(): ScreenFrame {
         images.clear()
         imageHandlesByPath.clear()
+        totalDecodedPixels = 0L
         sprites.clear()
         texts.fill(null)
         background = null

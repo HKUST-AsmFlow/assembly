@@ -56,6 +56,22 @@ class ScreenStateTest {
     }
 
     @Test
+    fun `limits the total decoded pixels across all images`() {
+        val limited = ScreenLimits(maxImages = 4, maxSprites = 2, maxTextSlots = 2, maxTotalDecodedPixels = 1)
+        val red = solid(1, 1, RED)
+        val blue = solid(1, 1, BLUE)
+        val loader = FakeImageLoader(mapOf("red" to red, "blue" to blue))
+        val state = ScreenState(spec, limited, FakeTextRenderer(red))
+
+        assertEquals(0, state.loadImage("red", loader))
+        assertEquals(-1, state.loadImage("blue", loader))
+        assertEquals(0, state.loadImage("red", loader))
+
+        state.reset()
+        assertEquals(0, state.loadImage("blue", loader))
+    }
+
+    @Test
     fun `sprites are clipped, ordered and can be hidden or flipped`() {
         val red = solid(1, 1, RED)
         val left = ScreenImage(2, 1, intArrayOf(RED, BLUE))
