@@ -17,7 +17,7 @@ class ARMv7ScreenToolWindowFactory : ToolWindowFactory {
             contentManager.factory.createContent(screenView.getContent(), null, false),
         )
 
-        project.messageBus.connect()
+        project.messageBus.connect(toolWindow.disposable)
             .subscribe(ARMv7ScreenNotifier.ARMv7_SCREEN_TOPIC, object : ARMv7ScreenNotifier {
                 override fun onFramePresented(frame: ScreenFrame) {
                     screenView.updateFrame(frame)

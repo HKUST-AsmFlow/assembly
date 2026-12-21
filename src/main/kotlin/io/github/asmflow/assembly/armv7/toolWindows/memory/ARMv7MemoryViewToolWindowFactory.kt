@@ -19,7 +19,7 @@ class ARMv7MemoryViewToolWindowFactory : ToolWindowFactory {
         )
         toolWindow.contentManager.addContent(content)
 
-        project.messageBus.connect()
+        project.messageBus.connect(toolWindow.disposable)
             .subscribe(EmulatorStateNotifier.EMULATOR_STATE_TOPIC, object : EmulatorStateNotifier {
                 override fun onEmulatorStateChanged(snapshot: EmulatorSnapshot) {
                     memoryComponentManager.updateState(snapshot)

@@ -19,7 +19,7 @@ class ARMv7RegisterViewToolWindowFactory : ToolWindowFactory {
         )
         toolWindow.contentManager.addContent(content)
 
-        project.messageBus.connect()
+        project.messageBus.connect(toolWindow.disposable)
             .subscribe(EmulatorStateNotifier.EMULATOR_STATE_TOPIC, object : EmulatorStateNotifier {
                 override fun onEmulatorStateChanged(snapshot: EmulatorSnapshot) {
                     registerComponentManager.updateState(snapshot)
