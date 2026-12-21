@@ -45,6 +45,22 @@ class ARMv7ScreenServiceTest : BasePlatformTestCase() {
         }
     }
 
+    fun testRejectsUnsupportedImageFormats() {
+        val root = File(checkNotNull(project.basePath))
+        assertTrue("Project base path should be available", root.exists() || root.mkdirs())
+        val image = BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
+        val file = File(root, "screen-test.gif")
+        try {
+            assertTrue(ImageIO.write(image, "gif", file))
+            val handle = service.loadImage(file.name)
+
+            assertEquals(-1, handle)
+            assertTrue(service.lastImageError?.contains("unsupported") == true)
+        } finally {
+            file.delete()
+        }
+    }
+
     fun testRejectsImagePathsOutsideTheProject() {
         assertEquals(-1, service.loadImage("../outside.png"))
         assertEquals(-1, service.loadImage("/etc/passwd"))

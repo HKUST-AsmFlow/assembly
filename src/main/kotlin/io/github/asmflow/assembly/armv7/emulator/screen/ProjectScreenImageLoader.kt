@@ -4,7 +4,9 @@ import com.intellij.openapi.project.Project
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.util.Locale
 import javax.imageio.ImageIO
+import javax.imageio.ImageReader
 
 /**
  * Loads guest-supplied image paths from inside the project directory only.
@@ -64,8 +66,17 @@ class ProjectScreenImageLoader(
             ?: return ScreenImageLoadResult.Failed("unsupported image")
         input.use { stream ->
             val readers = ImageIO.getImageReaders(stream)
-            if (!readers.hasNext()) return ScreenImageLoadResult.Failed("unsupported image format")
-            val reader = readers.next()
+            var selectedReader: ImageReader? = null
+            while (readers.hasNext()) {
+                val candidate = readers.next()
+                if (candidate.formatName.lowercase(Locale.ROOT) in SUPPORTED_FORMATS) {
+                    selectedReader = candidate
+                    break
+                }
+                candidate.dispose()
+            }
+            val reader = selectedReader
+                ?: return ScreenImageLoadResult.Failed("unsupported image format (only PNG/JPEG are supported)")
             try {
                 reader.input = stream
                 val width = reader.getWidth(0)
@@ -85,5 +96,9 @@ class ProjectScreenImageLoader(
                 reader.dispose()
             }
         }
+    }
+
+    private companion object {
+        val SUPPORTED_FORMATS = setOf("png", "jpeg", "jpg")
     }
 }
