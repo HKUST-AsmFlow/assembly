@@ -1,6 +1,7 @@
 package io.github.asmflow.assembly.armv7.emulator.screen
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -143,6 +144,20 @@ class ScreenStateTest {
         assertEquals(BLACK, second.pixels[0])
         assertEquals(1, first.generation)
         assertEquals(2, second.generation)
+    }
+
+    @Test
+    fun `public pixels are a defensive copy`() {
+        val state = ScreenState(spec, limits, FakeTextRenderer(solid(1, 1, RED)))
+        state.loadImage("red", FakeImageLoader(mapOf("red" to solid(1, 1, RED))))
+        state.setBackground(0)
+        val frame = state.present()
+
+        val copy = frame.pixels
+        copy[0] = GREEN
+
+        assertEquals(RED, frame.rawPixels[0])
+        assertNotEquals(GREEN, frame.rawPixels[0])
     }
 
     private companion object {

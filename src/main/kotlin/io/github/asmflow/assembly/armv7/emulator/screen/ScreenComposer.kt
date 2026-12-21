@@ -15,7 +15,7 @@ class ScreenComposer(private val spec: ScreenSpec = ScreenSpec()) {
             val destinationRow = y * width
             for (x in 0 until width) {
                 val sourceX = (x.toLong() * source.width / width).toInt()
-                val sourcePixel = source.pixels[sourceRow + sourceX]
+                val sourcePixel = source.rawPixels[sourceRow + sourceX]
                 destination[destinationRow + x] = blendOverOpaque(destination[destinationRow + x], sourcePixel)
             }
         }
@@ -30,7 +30,7 @@ class ScreenComposer(private val spec: ScreenSpec = ScreenSpec()) {
         images: List<ScreenImage>,
         generation: Long,
     ): ScreenFrame {
-        val pixels = background?.pixels?.copyOf() ?: IntArray(spec.width * spec.height) { BLACK }
+        val pixels = background?.rawPixels?.copyOf() ?: IntArray(spec.width * spec.height) { BLACK }
 
         for (sprite in sprites) {
             if (sprite.hidden) continue
@@ -66,7 +66,7 @@ class ScreenComposer(private val spec: ScreenSpec = ScreenSpec()) {
             val sourceRow = sourceY * source.width
             val destinationRow = (y + sourceY) * width + x
             for (sourceX in startX until endX) {
-                val sourcePixel = source.pixels[
+                val sourcePixel = source.rawPixels[
                     sourceRow + if (flipHorizontally) source.width - 1 - sourceX else sourceX
                 ]
                 if (sourcePixel ushr 24 == 0) continue
