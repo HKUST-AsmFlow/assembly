@@ -4,7 +4,8 @@ package io.github.asmflow.assembly.armv7.emulator.screen
  * The screen as seen by AsmFlow services 110-116.
  *
  * Handles, sprite IDs and text slots are zero-based; `-1` means failure/invalid. Implementations
- * return without throwing for invalid guest values.
+ * return without throwing for invalid guest values. These methods are called on the emulation
+ * thread.
  */
 interface ARMv7ScreenHandler {
     fun loadImage(path: String): Int = -1

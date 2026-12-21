@@ -4,6 +4,9 @@ import com.intellij.util.messages.Topic
 
 /**
  * Project-level owner of the emulated screen scene and latest presented frame.
+ *
+ * Mutating methods and [reset] are called on the emulation thread. [currentFrame] is safe to read
+ * from the EDT.
  */
 interface ARMv7ScreenService : ARMv7ScreenHandler {
     val currentFrame: ScreenFrame
