@@ -1,5 +1,7 @@
 package io.github.asmflow.assembly.armv7.toolWindows.screen
 
+import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
@@ -26,8 +28,13 @@ class ARMv7ScreenToolWindowFactory : ToolWindowFactory {
 
         screenView.updateFrame(service.currentFrame)
 
-        // MARS-style separate window by default; users can still dock it via the view mode menu.
-        toolWindow.setType(ToolWindowType.WINDOWED, null)
+        toolWindow.setTitleActions(
+            listOf(object : AnAction("Open in Separate Window") {
+                override fun actionPerformed(event: AnActionEvent) {
+                    toolWindow.setType(ToolWindowType.WINDOWED, null)
+                }
+            })
+        )
     }
 
     companion object {
