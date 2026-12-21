@@ -21,6 +21,9 @@ class ARMv7ScreenServiceImpl(private val project: Project) : ARMv7ScreenService 
     override val currentFrame: ScreenFrame
         get() = frame
 
+    override val lastImageError: String?
+        get() = state.lastImageError
+
     override fun loadImage(path: String): Int = state.loadImage(path, loader)
 
     override fun setBackground(imageHandle: Int): Int = state.setBackground(imageHandle)

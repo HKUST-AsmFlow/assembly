@@ -20,23 +20,39 @@ class ScreenState(
     private var generation = 0L
     private var totalDecodedPixels = 0L
 
+    var lastImageError: String? = null
+        private set
+
     fun loadImage(path: String, loader: ScreenImageLoader): Int {
-        if (path.isEmpty() || path.length > limits.maxPathLength) return INVALID_HANDLE
+        lastImageError = null
+        if (path.isEmpty() || path.length > limits.maxPathLength) {
+            lastImageError = "invalid image path"
+            return INVALID_HANDLE
+        }
 
         imageHandlesByPath[path]?.let { return it }
 
         val result = loader.load(path)
-        if (result !is ScreenImageLoadResult.Loaded) return INVALID_HANDLE
+        if (result !is ScreenImageLoadResult.Loaded) {
+            lastImageError = (result as? ScreenImageLoadResult.Failed)?.reason ?: "image load failed"
+            return INVALID_HANDLE
+        }
 
         imageHandlesByPath[result.cacheKey]?.let { handle ->
             imageHandlesByPath[path] = handle
             return handle
         }
 
-        if (images.size >= limits.maxImages) return INVALID_HANDLE
+        if (images.size >= limits.maxImages) {
+            lastImageError = "image limit reached (${limits.maxImages})"
+            return INVALID_HANDLE
+        }
 
         val imagePixels = result.image.width.toLong() * result.image.height
-        if (totalDecodedPixels + imagePixels > limits.maxTotalDecodedPixels) return INVALID_HANDLE
+        if (totalDecodedPixels + imagePixels > limits.maxTotalDecodedPixels) {
+            lastImageError = "decoded image memory limit reached"
+            return INVALID_HANDLE
+        }
 
         val handle = images.size
         images.add(result.image)

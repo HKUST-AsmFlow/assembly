@@ -62,7 +62,13 @@ class ARMv7ServiceExecutor(
 
     private fun loadImage() {
         val path = readCString(registers.get(0))
-        registers.set(0, screen.loadImage(path))
+        val handle = screen.loadImage(path)
+        if (handle < 0) {
+            screen.lastImageError?.let { reason ->
+                host.write(STDERR, "image_load: $reason\n")
+            }
+        }
+        registers.set(0, handle)
     }
 
     private fun setText() {
@@ -194,6 +200,7 @@ class ARMv7ServiceExecutor(
 
         const val STDIN = 0
         const val STDOUT = 1
+        const val STDERR = 2
         const val NEWLINE = '\n'.code.toByte()
         const val MAX_STRING_LENGTH = 1 shl 20
     }

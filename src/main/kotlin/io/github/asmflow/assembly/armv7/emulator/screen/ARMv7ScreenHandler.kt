@@ -15,5 +15,10 @@ interface ARMv7ScreenHandler {
     fun setText(slot: Int, x: Int, y: Int, text: String?): Int = -1
     fun present(): Int = 0
 
+    /**
+     * Human-readable reason for the most recent failed [loadImage], or null when it succeeded.
+     */
+    val lastImageError: String? get() = null
+
     object None : ARMv7ScreenHandler
 }

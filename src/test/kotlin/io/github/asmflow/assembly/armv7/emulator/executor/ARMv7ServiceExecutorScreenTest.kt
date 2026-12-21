@@ -28,6 +28,28 @@ class ARMv7ServiceExecutorScreenTest {
     }
 
     @Test
+    fun `image load failures are reported to stderr`() {
+        val writes = mutableListOf<Pair<Int, String>>()
+        val host = object : ARMv7SyscallHandler {
+            override fun write(fd: Int, text: String) {
+                writes += fd to text
+            }
+        }
+        val failingScreen = object : ARMv7ScreenHandler {
+            override fun loadImage(path: String): Int = -1
+            override val lastImageError: String = "missing image"
+        }
+        val localExecutor = ARMv7ServiceExecutor(registers, memory, host, failingScreen)
+        writeCString(0x1000_0000, "missing.png")
+        registers.set(0, 0x1000_0000)
+
+        localExecutor.execute(110)
+
+        assertEquals(-1, registers.get(0))
+        assertEquals(listOf(2 to "image_load: missing image\n"), writes)
+    }
+
+    @Test
     fun `background and sprite services pass r0-r2`() {
         registers.set(0, 3)
         executor.execute(111)

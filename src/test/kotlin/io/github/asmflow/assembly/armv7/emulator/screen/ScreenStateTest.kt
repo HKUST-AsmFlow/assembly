@@ -53,6 +53,7 @@ class ScreenStateTest {
         assertEquals(1, state.loadImage("b.png", loader))
         assertEquals(-1, state.loadImage("c.png", loader))
         assertEquals(-1, state.loadImage("missing.png", loader))
+        assertEquals("missing", state.lastImageError)
     }
 
     @Test
