@@ -30,7 +30,11 @@ class ScreenComposer(private val spec: ScreenSpec = ScreenSpec()) {
         images: List<ScreenImage>,
         generation: Long,
     ): ScreenFrame {
-        val pixels = background?.rawPixels?.copyOf() ?: IntArray(spec.width * spec.height) { BLACK }
+        val pixels = when {
+            background == null -> IntArray(spec.width * spec.height) { BLACK }
+            background.width == spec.width && background.height == spec.height -> background.rawPixels.copyOf()
+            else -> scaleToScreen(background).rawPixels
+        }
 
         for (sprite in sprites) {
             if (sprite.hidden) continue

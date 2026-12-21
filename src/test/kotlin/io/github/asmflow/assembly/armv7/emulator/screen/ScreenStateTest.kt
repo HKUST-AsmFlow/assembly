@@ -147,6 +147,20 @@ class ScreenStateTest {
     }
 
     @Test
+    fun `composer scales a background that is not screen-sized`() {
+        val frame = ScreenComposer(spec).compose(
+            background = solid(1, 1, RED),
+            sprites = emptyList(),
+            texts = arrayOfNulls(0),
+            images = emptyList(),
+            generation = 1,
+        )
+
+        assertEquals(RED, frame.rawPixels[0])
+        assertEquals(RED, frame.rawPixels[15])
+    }
+
+    @Test
     fun `public pixels are a defensive copy`() {
         val state = ScreenState(spec, limits, FakeTextRenderer(solid(1, 1, RED)))
         state.loadImage("red", FakeImageLoader(mapOf("red" to solid(1, 1, RED))))
