@@ -7,7 +7,6 @@ import com.intellij.util.messages.Topic
  */
 interface ARMv7ScreenService : ARMv7ScreenHandler {
     val currentFrame: ScreenFrame
-    val limits: ScreenLimits
 
     /**
      * Clears the scene, image cache and sprites, then publishes a blank frame.

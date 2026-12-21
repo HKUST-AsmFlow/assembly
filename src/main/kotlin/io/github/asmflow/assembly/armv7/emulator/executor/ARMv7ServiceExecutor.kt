@@ -30,7 +30,7 @@ class ARMv7ServiceExecutor(
             TIME_MS -> timeMs()
             SLEEP -> sleep()
             RANDOM_RANGE -> randomRange()
-            IMAGE_LOAD -> chooseImage()
+            IMAGE_LOAD -> loadImage()
             SET_BACKGROUND -> registers.set(0, screen.setBackground(registers.get(0)))
             SPRITE_CREATE -> registers.set(0, screen.createSprite())
             SPRITE_MOVE -> registers.set(
@@ -60,7 +60,7 @@ class ARMv7ServiceExecutor(
         host.write(STDOUT, String(byteArrayOf(byte), Charsets.UTF_8))
     }
 
-    private fun chooseImage() {
+    private fun loadImage() {
         val path = readCString(registers.get(0))
         registers.set(0, screen.loadImage(path))
     }

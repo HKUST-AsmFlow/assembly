@@ -7,10 +7,10 @@ import java.util.concurrent.atomic.AtomicReference
 
 class ARMv7ScreenServiceImpl(private val project: Project) : ARMv7ScreenService {
     private val spec = ScreenSpec()
-    override val limits = ScreenLimits()
+    private val limits = ScreenLimits()
 
     private val loader = ProjectScreenImageLoader(project, limits)
-    private val state = ScreenState(spec, limits, AwtScreenTextRenderer(), ScreenComposer(spec))
+    private val state = ScreenState(spec, limits, AwtScreenTextRenderer())
 
     @Volatile
     private var frame: ScreenFrame = ScreenFrame.empty(spec, 0)
@@ -50,10 +50,10 @@ class ARMv7ScreenServiceImpl(private val project: Project) : ARMv7ScreenService 
     /**
      * Delivers only the newest frame to the EDT. A fast guest cannot build a frame backlog.
      */
-    private fun publishLatest(frame: ScreenFrame) {
+    private fun publishLatest(newFrame: ScreenFrame) {
         if (project.isDisposed) return
 
-        pendingFrame.set(frame)
+        pendingFrame.set(newFrame)
         scheduleDelivery()
     }
 

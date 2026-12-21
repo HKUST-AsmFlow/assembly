@@ -7,6 +7,7 @@ import io.github.asmflow.assembly.armv7.emulator.ARMv7RegisterState
 import io.github.asmflow.assembly.armv7.emulator.ARMv7SyscallHandler
 import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenHandler
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ARMv7ServiceExecutorScreenTest {
@@ -76,7 +77,7 @@ class ARMv7ServiceExecutorScreenTest {
         executor.execute(115)
 
         assertEquals(2, screen.textSlot)
-        assertEquals(null, screen.text)
+        assertNull(screen.text)
         assertEquals(0, registers.get(0))
     }
 

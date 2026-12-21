@@ -25,7 +25,7 @@ class ScreenComposer(private val spec: ScreenSpec = ScreenSpec()) {
 
     fun compose(
         background: ScreenImage?,
-        sprites: List<Sprite?>,
+        sprites: List<Sprite>,
         texts: Array<TextSlot?>,
         images: List<ScreenImage>,
         generation: Long,
@@ -33,7 +33,7 @@ class ScreenComposer(private val spec: ScreenSpec = ScreenSpec()) {
         val pixels = background?.pixels?.copyOf() ?: IntArray(spec.width * spec.height) { BLACK }
 
         for (sprite in sprites) {
-            if (sprite == null || sprite.hidden) continue
+            if (sprite.hidden) continue
             val image = images.getOrNull(sprite.imageHandle) ?: continue
             blit(pixels, image, sprite.x, sprite.y, sprite.flipHorizontally)
         }

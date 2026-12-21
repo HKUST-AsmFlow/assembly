@@ -12,12 +12,14 @@ class ScreenFrame(
     }
 
     companion object {
+        private const val OPAQUE_BLACK = 0xFF000000.toInt()
+
         fun empty(spec: ScreenSpec, generation: Long): ScreenFrame =
             ScreenFrame(
                 generation,
                 spec.width,
                 spec.height,
-                IntArray(spec.width * spec.height) { 0xFF000000.toInt() }
+                IntArray(spec.width * spec.height) { OPAQUE_BLACK },
             )
     }
 }

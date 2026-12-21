@@ -54,7 +54,7 @@ class ProjectScreenImageLoader(
 
         return try {
             decode(realFile)
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             ScreenImageLoadResult.Failed("invalid image: ${e.message ?: e.javaClass.simpleName}")
         }
     }

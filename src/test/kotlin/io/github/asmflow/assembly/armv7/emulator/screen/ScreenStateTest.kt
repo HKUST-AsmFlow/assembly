@@ -84,7 +84,6 @@ class ScreenStateTest {
 
     @Test
     fun `text is rendered into its slot and cleared by a null string`() {
-        val red = solid(1, 1, RED)
         val glyph = solid(1, 1, GREEN)
         val state = ScreenState(spec, limits, FakeTextRenderer(glyph))
 

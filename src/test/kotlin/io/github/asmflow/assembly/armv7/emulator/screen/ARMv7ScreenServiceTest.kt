@@ -14,7 +14,7 @@ class ARMv7ScreenServiceTest : BasePlatformTestCase() {
     }
 
     fun testLoadsAnImageAndPresentsTheBackground() {
-        val root = File(project.basePath!!)
+        val root = File(checkNotNull(project.basePath))
         assertTrue("Project base path should be available", root.exists() || root.mkdirs())
         val image = BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB).apply {
             setRGB(0, 0, 0xFFFF0000.toInt())

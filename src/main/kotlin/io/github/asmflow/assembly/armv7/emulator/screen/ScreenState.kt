@@ -5,14 +5,15 @@ package io.github.asmflow.assembly.armv7.emulator.screen
  * an immutable [ScreenFrame] for the UI.
  */
 class ScreenState(
-    val spec: ScreenSpec = ScreenSpec(),
+    spec: ScreenSpec = ScreenSpec(),
     private val limits: ScreenLimits = ScreenLimits(),
     private val textRenderer: ScreenTextRenderer = AwtScreenTextRenderer(),
     private val composer: ScreenComposer = ScreenComposer(spec),
 ) {
+    private val spec = spec
     private val images = ArrayList<ScreenImage>(limits.maxImages)
     private val imageHandlesByPath = HashMap<String, Int>()
-    private val sprites = ArrayList<Sprite?>(limits.maxSprites)
+    private val sprites = ArrayList<Sprite>(limits.maxSprites)
     private val texts = arrayOfNulls<TextSlot>(limits.maxTextSlots)
 
     private var background: ScreenImage? = null
