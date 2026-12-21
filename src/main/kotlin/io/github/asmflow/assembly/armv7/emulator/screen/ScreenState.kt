@@ -32,6 +32,11 @@ class ScreenState(
 
         imageHandlesByPath[path]?.let { return it }
 
+        if (images.size >= limits.maxImages) {
+            lastImageError = "image limit reached (${limits.maxImages})"
+            return INVALID_HANDLE
+        }
+
         val result = loader.load(path)
         if (result !is ScreenImageLoadResult.Loaded) {
             lastImageError = (result as? ScreenImageLoadResult.Failed)?.reason ?: "image load failed"
@@ -41,11 +46,6 @@ class ScreenState(
         imageHandlesByPath[result.cacheKey]?.let { handle ->
             imageHandlesByPath[path] = handle
             return handle
-        }
-
-        if (images.size >= limits.maxImages) {
-            lastImageError = "image limit reached (${limits.maxImages})"
-            return INVALID_HANDLE
         }
 
         val imagePixels = result.image.width.toLong() * result.image.height

@@ -51,10 +51,25 @@ class ScreenStateTest {
         assertEquals(0, state.loadImage("a.png", loader))
         assertEquals(0, state.loadImage("a.png", loader))
         assertEquals(1, loader.loads)
-        assertEquals(1, state.loadImage("b.png", loader))
-        assertEquals(-1, state.loadImage("c.png", loader))
         assertEquals(-1, state.loadImage("missing.png", loader))
         assertEquals("missing", state.lastImageError)
+        assertEquals(1, state.loadImage("b.png", loader))
+        assertEquals(-1, state.loadImage("c.png", loader))
+        assertEquals("image limit reached (2)", state.lastImageError)
+    }
+
+    @Test
+    fun `does not decode another image once the image limit is reached`() {
+        val red = solid(1, 1, RED)
+        val blue = solid(1, 1, BLUE)
+        val loader = FakeImageLoader(mapOf("red" to red, "blue" to blue))
+        val state = ScreenState(spec, ScreenLimits(maxImages = 1, maxSprites = 2, maxTextSlots = 2), FakeTextRenderer(red))
+
+        assertEquals(0, state.loadImage("red", loader))
+        assertEquals(-1, state.loadImage("blue", loader))
+
+        assertEquals(1, loader.loads)
+        assertEquals("image limit reached (1)", state.lastImageError)
     }
 
     @Test
