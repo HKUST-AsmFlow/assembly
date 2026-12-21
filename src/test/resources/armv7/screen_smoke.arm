@@ -1,0 +1,149 @@
+@ Screen services: image_load (110), set_background (111), sprite_create (112), sprite_move (113),
+@ sprite_set (114), text_set (115) and present (116).
+@
+@ Open src/test/resources/armv7 as the project: image paths resolve against the project root.
+@ The Screen tool window should open and show, for about 5 seconds:
+@   - a blue-to-green background, stretched from 32x24 to 320x240
+@   - a yellow arrow bouncing left and right, pointing the way it moves (flip flag)
+@   - a second arrow in the middle that blinks every 16 frames (hidden flag)
+@   - the title at the top left, and "hi" riding above the moving arrow
+@ The last frame replaces the title with "done" and removes "hi".
+@
+@ The console should show: image_load: image file does not exist: screen/missing.png
+@ Each check adds 1 to r5 when it passes, and the program exits with r5.
+@ Expected: exit code 8.
+
+.data
+bg_path:    .asciz "screen/background.png"
+arrow_path: .asciz "screen/arrow.png"
+bad_path:   .asciz "screen/missing.png"
+title:      .asciz "AsmFlow screen smoke"
+hi:         .asciz "hi"
+done_text:  .asciz "done"
+
+.text
+.global main
+main:
+  mov r5, #0
+
+  @ image_load: handles are zero-based, the same path gives the same handle, failure gives -1
+  ldr r0, =bg_path
+  svc #110
+  mov r10, r0               @ r10 = background handle
+  cmp r0, #0
+  addeq r5, r5, #1          @ check 1: first handle is 0
+
+  ldr r0, =arrow_path
+  svc #110
+  mov r11, r0               @ r11 = arrow handle
+  cmp r0, #1
+  addeq r5, r5, #1          @ check 2: second handle is 1
+
+  ldr r0, =arrow_path
+  svc #110
+  cmp r0, r11
+  addeq r5, r5, #1          @ check 3: loading it again gives the same handle
+
+  ldr r0, =bad_path
+  svc #110                  @ prints the image_load error to the console
+  cmn r0, #1
+  addeq r5, r5, #1          @ check 4: a missing file gives -1
+
+  @ set_background
+  mov r0, r10
+  svc #111
+  cmp r0, #0
+  addeq r5, r5, #1          @ check 5: returns 0
+
+  @ sprite_create: ids are zero-based
+  svc #112                  @ sprite 0: the bouncing arrow
+  mov r1, r0
+  svc #112                  @ sprite 1: the blinking arrow
+  add r0, r0, r1            @ 0 + 1
+  cmp r0, #1
+  addeq r5, r5, #1          @ check 6: ids 0 and 1
+
+  @ sprite_set with an image handle that was never loaded fails
+  mov r0, #0
+  mov r1, #9
+  mov r2, #0
+  svc #114
+  cmn r0, #1
+  addeq r5, r5, #1          @ check 7: returns -1
+
+  @ text_set on a slot past the last one (64 slots) fails
+  mov r0, #64
+  mov r1, #0
+  mov r2, #0
+  ldr r3, =title
+  svc #115
+  cmn r0, #1
+  addeq r5, r5, #1          @ check 8: returns -1
+
+  @ Static scene: the title, and the blinking arrow in the middle
+  mov r0, #0
+  mov r1, #4
+  mov r2, #4
+  ldr r3, =title
+  svc #115                  @ text slot 0
+  mov r0, #1
+  mov r1, #148
+  mov r2, #108
+  svc #113                  @ sprite 1 at (148, 108)
+
+  mov r4, #0                @ r4 = x of sprite 0
+  mov r6, #2                @ r6 = dx
+  mov r8, #0                @ r8 = frame
+
+frame:
+  @ bounce between x = 0 and x = 296 (320 - 24)
+  add r4, r4, r6
+  cmp r4, #296
+  movge r6, #-2
+  cmp r4, #0
+  movle r6, #2
+
+  mov r0, #0
+  mov r1, r4
+  mov r2, #200
+  svc #113                  @ sprite 0 at (x, 200)
+  mov r0, #0
+  mov r1, r11
+  cmp r6, #0
+  movlt r2, #1              @ moving left: flip horizontally
+  movge r2, #0
+  svc #114
+
+  mov r0, #1
+  mov r1, r11
+  lsr r2, r8, #3
+  and r2, r2, #2            @ hidden for 16 frames out of every 32
+  svc #114
+
+  mov r0, #1
+  add r1, r4, #4
+  mov r2, #184
+  ldr r3, =hi
+  svc #115                  @ text slot 1 above sprite 0
+
+  svc #116                  @ present
+  mov r0, #16
+  svc #32                   @ sleep 16 ms
+  add r8, r8, #1
+  cmp r8, #300
+  blt frame
+
+  @ Last frame: replace the title, remove "hi" (address 0 clears a slot)
+  mov r0, #0
+  mov r1, #4
+  mov r2, #4
+  ldr r3, =done_text
+  svc #115
+  mov r0, #1
+  mov r3, #0
+  svc #115
+  svc #116
+
+  mov r0, r5
+  mov r7, #1
+  svc #0                    @ exit(8)
