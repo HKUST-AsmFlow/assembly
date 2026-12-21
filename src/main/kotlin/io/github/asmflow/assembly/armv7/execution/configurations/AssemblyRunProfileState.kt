@@ -65,6 +65,7 @@ class AssemblyRunProfileState(
             runEmulation = {
                 when (config.getEmulatorFlavour()) {
                     AssemblyRunConfigurationOptions.EmulatorFlavour.ARMv7 -> {
+                        screenService.reset()
                         val assembler = ARMv7Assembler(console)
                         val result = ApplicationManager.getApplication().runReadAction<AssemblerResult<AssembledProgram, List<AssemblerError>>> {
                             return@runReadAction assembler.assemble(listOf(psiFile))
@@ -72,7 +73,6 @@ class AssemblyRunProfileState(
 
                         if (!result.isErr()) {
                             val host = IDEAProcessSyscallHandler(this, consoleInput, emulatorService)
-                            screenService.reset()
                             exitCode = emulatorService.run(result.unwrap(), host, screenService)
                         } else {
                             val messages = ApplicationManager.getApplication().runReadAction<List<String>> {
