@@ -18,7 +18,9 @@ import io.github.asmflow.assembly.armv7.assembler.AssembledProgram
 import io.github.asmflow.assembly.armv7.emulator.ARMv7EmulatorService
 import io.github.asmflow.assembly.armv7.emulator.ConsoleInputBuffer
 import io.github.asmflow.assembly.armv7.emulator.IDEAProcessSyscallHandler
+import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenService
 import io.github.asmflow.assembly.armv7.toolWindows.register.ARMv7RegisterViewToolWindowFactory
+import io.github.asmflow.assembly.armv7.toolWindows.screen.ARMv7ScreenToolWindowFactory
 import io.github.asmflow.assembly.armv7.assembler.AssemblerError
 import io.github.asmflow.assembly.armv7.assembler.AssemblerResult
 import io.github.asmflow.assembly.armv7.execution.AssemblyExecutionResult
@@ -46,15 +48,24 @@ class AssemblyRunProfileState(
             it.show()
         }
 
+        val screenToolWindow = ToolWindowManager.getInstance(environment.project).getToolWindow(
+            ARMv7ScreenToolWindowFactory.TOOL_WINDOW_ID
+        ).toOption()
+        screenToolWindow.isSomeThen {
+            it.show()
+        }
+
         val console = consoleBuilder.console
         console.print("Assembling ${scriptVirtualFile.name}...\n", ConsoleViewContentType.NORMAL_OUTPUT)
 
         val emulatorService = environment.project.getService(ARMv7EmulatorService::class.java)
+        val screenService = environment.project.getService(ARMv7ScreenService::class.java)
         val consoleInput = ConsoleInputBuffer()
         val processHandler = AssemblyEmulatorProcessHandler(
             runEmulation = {
                 when (config.getEmulatorFlavour()) {
                     AssemblyRunConfigurationOptions.EmulatorFlavour.ARMv7 -> {
+                        screenService.reset()
                         val assembler = ARMv7Assembler(console)
                         val result = ApplicationManager.getApplication().runReadAction<AssemblerResult<AssembledProgram, List<AssemblerError>>> {
                             return@runReadAction assembler.assemble(listOf(psiFile))
@@ -62,7 +73,7 @@ class AssemblyRunProfileState(
 
                         if (!result.isErr()) {
                             val host = IDEAProcessSyscallHandler(this, consoleInput, emulatorService)
-                            exitCode = emulatorService.run(result.unwrap(), host)
+                            exitCode = emulatorService.run(result.unwrap(), host, screenService)
                         } else {
                             val messages = ApplicationManager.getApplication().runReadAction<List<String>> {
                                 result.unwrapErr().map { formatAssemblerError(scriptVirtualFile.name, it) }

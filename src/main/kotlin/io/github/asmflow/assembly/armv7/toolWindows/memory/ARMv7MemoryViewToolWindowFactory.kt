@@ -9,7 +9,6 @@ import io.github.asmflow.assembly.armv7.emulator.EmulatorStateNotifier
 
 class ARMv7MemoryViewToolWindowFactory : ToolWindowFactory {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        toolWindow.setStripeShortTitleProvider { "ARMv7 Memory" }
 
         val service = project.getService(ARMv7EmulatorService::class.java)
         val memoryComponentManager = ARMv7MemoryViewToolWindow(service)
@@ -20,7 +19,7 @@ class ARMv7MemoryViewToolWindowFactory : ToolWindowFactory {
         )
         toolWindow.contentManager.addContent(content)
 
-        project.messageBus.connect()
+        project.messageBus.connect(toolWindow.disposable)
             .subscribe(EmulatorStateNotifier.EMULATOR_STATE_TOPIC, object : EmulatorStateNotifier {
                 override fun onEmulatorStateChanged(snapshot: EmulatorSnapshot) {
                     memoryComponentManager.updateState(snapshot)
