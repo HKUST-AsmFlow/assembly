@@ -51,14 +51,14 @@ class AwtScreenTextRenderer(
     }
 
     private fun renderNew(text: String): ScreenImage {
-        val probe = ImageUtil.createImage(1, 1, BufferedImage.TYPE_INT_ARGB)
+        val probe = BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
         val probeGraphics = probe.createGraphics()
         val metrics = probeGraphics.getFontMetrics(font)
         probeGraphics.dispose()
 
         val width = maxOf(1, metrics.stringWidth(text))
         val height = maxOf(1, metrics.height)
-        val image = ImageUtil.createImage(width, height, BufferedImage.TYPE_INT_ARGB)
+        val image = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
         val graphics = image.createGraphics()
         try {
             graphics.color = JBColor.WHITE

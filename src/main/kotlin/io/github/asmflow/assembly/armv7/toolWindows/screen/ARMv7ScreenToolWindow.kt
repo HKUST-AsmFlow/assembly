@@ -41,7 +41,7 @@ private class ScreenCanvas : JComponent() {
     }
 
     fun setFrame(frame: ScreenFrame) {
-        val newImage = ImageUtil.createImage(frame.width, frame.height, BufferedImage.TYPE_INT_ARGB)
+        val newImage = BufferedImage(frame.width, frame.height, BufferedImage.TYPE_INT_ARGB)
         newImage.setRGB(0, 0, frame.width, frame.height, frame.rawPixels, 0, frame.width)
         image = newImage
         repaint()
