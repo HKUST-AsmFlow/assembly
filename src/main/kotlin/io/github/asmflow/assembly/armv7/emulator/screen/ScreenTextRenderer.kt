@@ -1,7 +1,6 @@
 package io.github.asmflow.assembly.armv7.emulator.screen
 
 import com.intellij.ui.JBColor
-import com.intellij.util.ui.ImageUtil
 import java.awt.Font
 import java.awt.image.BufferedImage
 
@@ -50,6 +49,12 @@ class AwtScreenTextRenderer(
         cachedPixels = 0L
     }
 
+    /**
+     * Uses plain [BufferedImage], not `ImageUtil.createImage`: that one is HiDPI-scaled, so on a
+     * 2x display its pixels are twice the size and `getRGB` over the logical size returns only
+     * the top-left quarter. The screen is a fixed 320x240 pixel grid, so text must be unscaled.
+     */
+    @Suppress("UndesirableClassUsage")
     private fun renderNew(text: String): ScreenImage {
         val probe = BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
         val probeGraphics = probe.createGraphics()

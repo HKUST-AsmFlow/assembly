@@ -1,7 +1,6 @@
 package io.github.asmflow.assembly.armv7.toolWindows.screen
 
 import com.intellij.ui.JBColor
-import com.intellij.util.ui.ImageUtil
 import com.intellij.util.ui.JBUI
 import io.github.asmflow.assembly.armv7.emulator.screen.ScreenFrame
 import io.github.asmflow.assembly.armv7.emulator.screen.ScreenSpec
@@ -40,6 +39,12 @@ private class ScreenCanvas : JComponent() {
         background = JBColor.BLACK
     }
 
+    /**
+     * Uses plain [BufferedImage], not `ImageUtil.createImage`: that one is HiDPI-scaled, so on a
+     * 2x display it is twice the frame size and the frame fills only its top-left quarter.
+     * [paintComponent] does the scaling instead.
+     */
+    @Suppress("UndesirableClassUsage")
     fun setFrame(frame: ScreenFrame) {
         val newImage = BufferedImage(frame.width, frame.height, BufferedImage.TYPE_INT_ARGB)
         newImage.setRGB(0, 0, frame.width, frame.height, frame.rawPixels, 0, frame.width)
