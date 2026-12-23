@@ -41,8 +41,8 @@ class ARMv7ScreenWindowController(private val project: Project) {
 
     private fun open(run: ProcessHandler) {
         val window = screenWindow() ?: return
-        // The run may already be over, and then nothing would close a popped-out window
-        if (run.isProcessTerminated && isPoppedOut(window)) return
+        // The run may already be over; there is nothing useful to activate after termination.
+        if (run.isProcessTerminated) return
 
         currentRun = run
         // Unlike show(), this also gives the window the keyboard, for key_down
