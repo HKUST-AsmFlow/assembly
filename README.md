@@ -82,7 +82,7 @@ Screen (320×240, origin at the top left)
 - [x] 116 present: draws the frame (background, then sprites, then text)
 
 Input
-Click the Screen tool window to give it the keyboard.
+The Screen tool window takes the keyboard on the program's first `present`. If you click elsewhere, click it again to give the keyboard back.
 - [x] 120 key_down: r0 = key code, returns 1 if the key is held or was pressed since the last `present`, else 0
 
 Key codes: letters and digits are their ASCII codes (`#'X'`), Enter = 10, Shift = 16, Space = 32, Left = 37, Up = 38, Right = 39, Down = 40.

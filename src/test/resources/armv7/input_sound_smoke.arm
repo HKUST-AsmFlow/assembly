@@ -1,7 +1,7 @@
 @ Input and sound services: key_down (120), midi_note (31), sound_play (130) and sound_stop (131).
 @
 @ Open src/test/resources/armv7 as the project: file paths resolve against the project root.
-@ Click the Screen tool window to give it the keyboard, then:
+@ The Screen tool window should open with the keyboard already focused (if not, click it), then:
 @   - Left / Right move the arrow while held, and it points the way it moves
 @   - Space plays the jump sound over the looping music
 @   - Z plays a piano note

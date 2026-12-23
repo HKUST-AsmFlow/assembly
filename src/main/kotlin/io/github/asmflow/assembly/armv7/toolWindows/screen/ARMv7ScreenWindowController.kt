@@ -9,7 +9,7 @@ import com.intellij.openapi.wm.ToolWindowType
 import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenHandler
 
 /**
- * Opens the screen tool window when a run first calls `present`, and closes it when the run ends if
+ * Opens and focuses the screen tool window when a run first calls `present`, and closes it when the run ends if
  * it is popped out. A docked window stays open and keeps showing the last frame.
  */
 @Service(Service.Level.PROJECT)
@@ -45,7 +45,8 @@ class ARMv7ScreenWindowController(private val project: Project) {
         if (run.isProcessTerminated && isPoppedOut(window)) return
 
         currentRun = run
-        window.show()
+        // Unlike show(), this also gives the window the keyboard, for key_down
+        window.activate(null)
     }
 
     private fun closeIfPoppedOut(run: ProcessHandler) {
