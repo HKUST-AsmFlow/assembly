@@ -70,9 +70,10 @@ class AssemblyRunProfileState(
                         }
 
                         if (!result.isErr()) {
-                            val sound = SoundPlayer(ProjectFileResolver(environment.project)) {
-                                notifyTextAvailable("$it\n", ProcessOutputTypes.STDERR)
-                            }
+                            val sound = SoundPlayer(
+                                ProjectFileResolver(environment.project),
+                                reportError = { notifyTextAvailable("$it\n", ProcessOutputTypes.STDERR) },
+                            )
                             sound.use {
                                 val host = IDEAProcessSyscallHandler(this, consoleInput, emulatorService, sound)
                                 val screen = screenWindow.openOnFirstPresent(this, screenService)

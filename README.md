@@ -88,7 +88,7 @@ The Screen tool window takes the keyboard on the program's first `present`. If y
 Key codes: letters and digits are their ASCII codes (`#'X'`), Enter = 10, Shift = 16, Space = 32, Left = 37, Up = 38, Right = 39, Down = 40.
 
 Sound (stops when the program ends)
-`sound_play` resolves paths like `image_load`. Playing a file again restarts it and returns the same handle.
+`sound_play` resolves paths like `image_load`. Playing a file again restarts it and returns the same handle. Each run is limited to 32 sound clips and 8 MiB per file.
 - [x] 31 midi_note: r0 = pitch, r1 = duration in ms, r2 = instrument, r3 = volume (all but the duration are 0-127); returns immediately
 - [x] 130 sound_play: r0 = WAV path, r1 = loop flag, r2 = volume (0-100), returns a handle or -1
 - [x] 131 sound_stop: r0 = handle, returns 0, or -1 if the handle is unknown

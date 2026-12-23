@@ -1,6 +1,8 @@
 package io.github.asmflow.assembly.armv7.emulator.sound
 
 import io.github.asmflow.assembly.armv7.emulator.ProjectFileResolver
+import java.io.IOException
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -18,6 +20,7 @@ import kotlin.math.log10
  */
 class SoundPlayer(
     private val files: ProjectFileResolver,
+    private val limits: SoundLimits = SoundLimits(),
     private val reportError: (String) -> Unit,
 ) : AutoCloseable {
     /** A clip's index is its handle. */
@@ -41,6 +44,15 @@ class SoundPlayer(
      */
     fun play(path: String, loop: Boolean, volume: Int): Int {
         val file = files.resolve(path)
+        if (file !in handlesByFile) {
+            if (clips.size >= limits.maxClips) {
+                throw IOException("sound limit reached (${limits.maxClips} clips)")
+            }
+            val sourceBytes = Files.size(file)
+            if (sourceBytes > limits.maxSourceBytes) {
+                throw IOException("sound file is too large ($sourceBytes bytes)")
+            }
+        }
         val handle = handlesByFile.getOrPut(file) {
             clips.add(openClip(file))
             clips.lastIndex
@@ -68,20 +80,40 @@ class SoundPlayer(
      */
     fun midiNote(pitch: Int, durationMs: Int, instrument: Int, volume: Int) {
         midiThread.execute {
-            val channel = synthesizer.value?.channels?.get(0) ?: return@execute
-            val note = pitch.coerceIn(MIDI_RANGE)
-            channel.programChange(instrument.coerceIn(MIDI_RANGE))
-            channel.noteOn(note, volume.coerceIn(MIDI_RANGE))
-            midiThread.schedule({ channel.noteOff(note) }, durationMs.toLong(), TimeUnit.MILLISECONDS)
+            try {
+                val channel = synthesizer.value?.channels?.firstOrNull() ?: return@execute
+                val note = pitch.coerceIn(MIDI_RANGE)
+                channel.programChange(instrument.coerceIn(MIDI_RANGE))
+                channel.noteOn(note, volume.coerceIn(MIDI_RANGE))
+                midiThread.schedule(
+                    { channel.noteOff(note) },
+                    durationMs.coerceAtLeast(0).toLong(),
+                    TimeUnit.MILLISECONDS,
+                )
+            } catch (e: Exception) {
+                reportError("midi_note: ${e.message ?: e.javaClass.simpleName}")
+            }
         }
     }
 
     override fun close() {
-        clips.forEach { it.close() }
-        midiThread.submit {
-            if (synthesizer.isInitialized()) synthesizer.value?.close()
-        }.get()
-        midiThread.shutdownNow()
+        clips.forEach { clip ->
+            try {
+                clip.close()
+            } catch (e: Exception) {
+                reportError("sound close: ${e.message ?: e.javaClass.simpleName}")
+            }
+        }
+        try {
+            midiThread.submit {
+                if (synthesizer.isInitialized()) synthesizer.value?.close()
+            }.get()
+        } catch (e: Exception) {
+            reportError("midi close: ${e.message ?: e.javaClass.simpleName}")
+            if (e is InterruptedException) Thread.currentThread().interrupt()
+        } finally {
+            midiThread.shutdownNow()
+        }
     }
 
     private fun openClip(file: Path): Clip {
