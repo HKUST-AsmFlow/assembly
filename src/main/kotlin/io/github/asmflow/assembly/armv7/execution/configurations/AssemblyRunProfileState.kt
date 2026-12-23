@@ -93,9 +93,10 @@ class AssemblyRunProfileState(
         val program = result.unwrap()
         screenService.reset()
 
-        val sound = SoundPlayer(ProjectFileResolver(environment.project)) {
-            processHandler.notifyTextAvailable("$it\n", ProcessOutputTypes.STDERR)
-        }
+        val sound = SoundPlayer(
+            ProjectFileResolver(environment.project),
+            reportError = { processHandler.notifyTextAvailable("$it\n", ProcessOutputTypes.STDERR) },
+        )
         return sound.use {
             val host = IDEAProcessSyscallHandler(processHandler, consoleInput, emulatorService, sound)
             val screen = screenWindow.openOnFirstPresent(processHandler, screenService)
