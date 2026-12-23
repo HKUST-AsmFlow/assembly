@@ -2,6 +2,7 @@ package io.github.asmflow.assembly.armv7.toolWindows.screen
 
 import com.intellij.ui.JBColor
 import com.intellij.util.ui.JBUI
+import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenService
 import io.github.asmflow.assembly.armv7.emulator.screen.ScreenFrame
 import io.github.asmflow.assembly.armv7.emulator.screen.ScreenSpec
 import java.awt.BorderLayout
@@ -9,13 +10,19 @@ import java.awt.Dimension
 import java.awt.Graphics
 import java.awt.Graphics2D
 import java.awt.RenderingHints
+import java.awt.event.FocusAdapter
+import java.awt.event.FocusEvent
+import java.awt.event.KeyAdapter
+import java.awt.event.KeyEvent
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
 import java.awt.image.BufferedImage
 import javax.swing.JComponent
 import javax.swing.JPanel
 import kotlin.math.roundToInt
 
-class ARMv7ScreenToolWindow {
-    private val canvas = ScreenCanvas()
+class ARMv7ScreenToolWindow(service: ARMv7ScreenService) {
+    private val canvas = ScreenCanvas(service)
     private val panel = JPanel(BorderLayout()).apply {
         add(canvas, BorderLayout.CENTER)
         border = JBUI.Borders.empty(5, 10)
@@ -23,12 +30,15 @@ class ARMv7ScreenToolWindow {
 
     fun getContent(): JPanel = panel
 
+    /** Receives the keyboard input read by `key_down`. */
+    fun getFocusComponent(): JComponent = canvas
+
     fun updateFrame(frame: ScreenFrame) {
         canvas.setFrame(frame)
     }
 }
 
-private class ScreenCanvas : JComponent() {
+private class ScreenCanvas(private val service: ARMv7ScreenService) : JComponent() {
     private val spec = ScreenSpec()
     private var image: BufferedImage? = null
 
@@ -37,6 +47,24 @@ private class ScreenCanvas : JComponent() {
         minimumSize = Dimension(spec.width / 2, spec.height / 2)
         isOpaque = true
         background = JBColor.BLACK
+        listenForKeys()
+    }
+
+    private fun listenForKeys() {
+        isFocusable = true
+        addMouseListener(object : MouseAdapter() {
+            override fun mousePressed(event: MouseEvent) {
+                requestFocusInWindow()
+            }
+        })
+        addKeyListener(object : KeyAdapter() {
+            override fun keyPressed(event: KeyEvent) = service.keyPressed(event.keyCode)
+            override fun keyReleased(event: KeyEvent) = service.keyReleased(event.keyCode)
+        })
+        // Without focus the canvas never sees the release, so a held key would stay stuck
+        addFocusListener(object : FocusAdapter() {
+            override fun focusLost(event: FocusEvent) = service.releaseAllKeys()
+        })
     }
 
     /**

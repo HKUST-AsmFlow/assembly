@@ -82,7 +82,10 @@ Screen (320×240, origin at the top left)
 - [x] 116 present: draws the frame (background, then sprites, then text)
 
 Input
-- [ ] 120 key_down: r0 = key code, returns 1 if the key is held or was pressed since the last `present`, else 0
+Click the Screen tool window to give it the keyboard.
+- [x] 120 key_down: r0 = key code, returns 1 if the key is held or was pressed since the last `present`, else 0
+
+Key codes: letters and digits are their ASCII codes (`#'X'`), Enter = 10, Shift = 16, Space = 32, Left = 37, Up = 38, Right = 39, Down = 40.
 
 Sound
 - [ ] 31 midi_note: r0 = pitch, r1 = duration in ms, r2 = instrument, r3 = volume

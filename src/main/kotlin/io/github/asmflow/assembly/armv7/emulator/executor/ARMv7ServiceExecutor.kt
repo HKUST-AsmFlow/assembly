@@ -43,6 +43,7 @@ class ARMv7ServiceExecutor(
             )
             TEXT_SET -> setText()
             PRESENT -> registers.set(0, screen.present())
+            KEY_DOWN -> keyDown()
             else -> throw EmulationException("Unknown service svc #$service")
         }
     }
@@ -78,6 +79,15 @@ class ARMv7ServiceExecutor(
         val address = registers.get(3)
         val text = if (address == 0) null else readCString(address)
         registers.set(0, screen.setText(slot, x, y, text))
+    }
+
+    /**
+     * Letter keys are identified by their uppercase ASCII code; lowercase is accepted too.
+     */
+    private fun keyDown() {
+        val code = registers.get(0)
+        val keyCode = if (code in 'a'.code..'z'.code) code - 'a'.code + 'A'.code else code
+        registers.set(0, if (screen.isKeyDown(keyCode)) 1 else 0)
     }
 
     /**
@@ -197,6 +207,7 @@ class ARMv7ServiceExecutor(
         const val SPRITE_SET = 114
         const val TEXT_SET = 115
         const val PRESENT = 116
+        const val KEY_DOWN = 120
 
         const val STDIN = 0
         const val STDOUT = 1
