@@ -4,6 +4,8 @@ import com.intellij.execution.ExecutionResult
 import com.intellij.execution.Executor
 import com.intellij.execution.configurations.RunProfileState
 import com.intellij.execution.filters.TextConsoleBuilderFactory
+import com.intellij.execution.process.ProcessEvent
+import com.intellij.execution.process.ProcessListener
 import com.intellij.execution.process.ProcessOutputTypes
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.execution.runners.ProgramRunner
@@ -22,7 +24,7 @@ import io.github.asmflow.assembly.armv7.emulator.ProjectFileResolver
 import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenService
 import io.github.asmflow.assembly.armv7.emulator.sound.SoundPlayer
 import io.github.asmflow.assembly.armv7.toolWindows.register.ARMv7RegisterViewToolWindowFactory
-import io.github.asmflow.assembly.armv7.toolWindows.screen.ARMv7ScreenToolWindowFactory
+import io.github.asmflow.assembly.armv7.toolWindows.screen.ARMv7ScreenWindowController
 import io.github.asmflow.assembly.armv7.assembler.AssemblerError
 import io.github.asmflow.assembly.armv7.assembler.AssemblerResult
 import io.github.asmflow.assembly.armv7.execution.AssemblyExecutionResult
@@ -50,18 +52,12 @@ class AssemblyRunProfileState(
             it.show()
         }
 
-        val screenToolWindow = ToolWindowManager.getInstance(environment.project).getToolWindow(
-            ARMv7ScreenToolWindowFactory.TOOL_WINDOW_ID
-        ).toOption()
-        screenToolWindow.isSomeThen {
-            it.show()
-        }
-
         val console = consoleBuilder.console
         console.print("Assembling ${scriptVirtualFile.name}...\n", ConsoleViewContentType.NORMAL_OUTPUT)
 
         val emulatorService = environment.project.getService(ARMv7EmulatorService::class.java)
         val screenService = environment.project.getService(ARMv7ScreenService::class.java)
+        val screenWindow = environment.project.getService(ARMv7ScreenWindowController::class.java)
         val consoleInput = ConsoleInputBuffer()
         val processHandler = AssemblyEmulatorProcessHandler(
             runEmulation = {
@@ -97,6 +93,11 @@ class AssemblyRunProfileState(
             },
             processInput = consoleInput.asOutputStream(),
         )
+        screenWindow.runStarted(processHandler)
+        processHandler.addProcessListener(object : ProcessListener {
+            override fun processTerminated(event: ProcessEvent) = screenWindow.runEnded(processHandler)
+        })
+
         console.attachToProcess(processHandler)
         processHandler.startNotify()
 
