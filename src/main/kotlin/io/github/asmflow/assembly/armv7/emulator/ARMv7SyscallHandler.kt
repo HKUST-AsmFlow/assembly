@@ -23,6 +23,21 @@ interface ARMv7SyscallHandler {
     fun sleep(ms: Int) = Thread.sleep(ms.toLong())
 
     /**
+     * Starts a MIDI note and returns immediately.
+     */
+    fun midiNote(pitch: Int, durationMs: Int, instrument: Int, volume: Int) {}
+
+    /**
+     * Plays a WAV file from the start at [volume] (0-100). Returns its handle, or -1 on failure.
+     */
+    fun playSound(path: String, loop: Boolean, volume: Int): Int = -1
+
+    /**
+     * Stops a sound. Returns 0, or -1 if [handle] is unknown.
+     */
+    fun stopSound(handle: Int): Int = -1
+
+    /**
      * Unblocks a pending [read] or [sleep] when the run is stopped.
      */
     fun cancelBlockingCalls() {}

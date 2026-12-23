@@ -1,9 +1,9 @@
 package io.github.asmflow.assembly.armv7.emulator.screen
 
 import com.intellij.openapi.project.Project
+import io.github.asmflow.assembly.armv7.emulator.ProjectFileResolver
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.Paths
 import java.util.Locale
 import javax.imageio.ImageIO
 import javax.imageio.ImageReader
@@ -12,37 +12,20 @@ import javax.imageio.ImageReader
  * Loads guest-supplied image paths from inside the project directory only.
  */
 class ProjectScreenImageLoader(
-    private val project: Project,
+    project: Project,
     private val limits: ScreenLimits,
 ) : ScreenImageLoader {
+    private val files = ProjectFileResolver(project)
+
     override fun load(path: String): ScreenImageLoadResult {
         if (path.isEmpty() || path.length > limits.maxPathLength) {
             return ScreenImageLoadResult.Failed("invalid image path")
         }
 
-        val base = project.basePath?.let { Paths.get(it).toAbsolutePath().normalize() }
-            ?: return ScreenImageLoadResult.Failed("project has no base directory")
-
-        val candidate = base.resolve(path).normalize()
-        if (!candidate.startsWith(base)) {
-            return ScreenImageLoadResult.Failed("image path is outside the project")
-        }
-        if (!Files.isRegularFile(candidate)) {
-            return ScreenImageLoadResult.Failed("image file does not exist: $path")
-        }
-
-        val realBase = try {
-            base.toRealPath()
-        } catch (e: Exception) {
-            return ScreenImageLoadResult.Failed("cannot resolve project directory: ${e.message}")
-        }
         val realFile = try {
-            candidate.toRealPath()
+            files.resolve(path)
         } catch (e: Exception) {
-            return ScreenImageLoadResult.Failed("cannot resolve image file: ${e.message}")
-        }
-        if (!realFile.startsWith(realBase)) {
-            return ScreenImageLoadResult.Failed("image path is outside the project")
+            return ScreenImageLoadResult.Failed(e.message ?: "cannot resolve image file")
         }
 
         val sourceBytes = try {

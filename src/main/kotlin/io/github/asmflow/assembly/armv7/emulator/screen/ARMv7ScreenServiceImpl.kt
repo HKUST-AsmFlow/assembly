@@ -11,6 +11,7 @@ class ARMv7ScreenServiceImpl(private val project: Project) : ARMv7ScreenService 
 
     private val loader = ProjectScreenImageLoader(project, limits)
     private val state = ScreenState(spec, limits, AwtScreenTextRenderer())
+    private val keyboard = KeyboardState()
 
     @Volatile
     private var frame: ScreenFrame = ScreenFrame.empty(spec, 0)
@@ -39,13 +40,23 @@ class ARMv7ScreenServiceImpl(private val project: Project) : ARMv7ScreenService 
 
     override fun present(): Int {
         val next = state.present()
+        keyboard.clearPresses()
         frame = next
         publishLatest(next)
         return 0
     }
 
+    override fun isKeyDown(keyCode: Int): Boolean = keyboard.isDown(keyCode)
+
+    override fun keyPressed(keyCode: Int) = keyboard.press(keyCode)
+
+    override fun keyReleased(keyCode: Int) = keyboard.release(keyCode)
+
+    override fun releaseAllKeys() = keyboard.releaseAll()
+
     override fun reset() {
         val blank = state.reset()
+        keyboard.reset()
         frame = blank
         publishLatest(blank)
     }

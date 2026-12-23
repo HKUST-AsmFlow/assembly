@@ -28,6 +28,7 @@ class ARMv7ServiceExecutor(
             PRINT_CHAR -> printChar()
             READ_CHAR -> readChar()
             TIME_MS -> timeMs()
+            MIDI_NOTE -> host.midiNote(registers.get(0), registers.get(1), registers.get(2), registers.get(3))
             SLEEP -> sleep()
             RANDOM_RANGE -> randomRange()
             IMAGE_LOAD -> loadImage()
@@ -43,6 +44,9 @@ class ARMv7ServiceExecutor(
             )
             TEXT_SET -> setText()
             PRESENT -> registers.set(0, screen.present())
+            KEY_DOWN -> keyDown()
+            SOUND_PLAY -> playSound()
+            SOUND_STOP -> registers.set(0, host.stopSound(registers.get(0)))
             else -> throw EmulationException("Unknown service svc #$service")
         }
     }
@@ -78,6 +82,22 @@ class ARMv7ServiceExecutor(
         val address = registers.get(3)
         val text = if (address == 0) null else readCString(address)
         registers.set(0, screen.setText(slot, x, y, text))
+    }
+
+    /**
+     * Letter keys are identified by their uppercase ASCII code; lowercase is accepted too.
+     */
+    private fun keyDown() {
+        val code = registers.get(0)
+        val keyCode = if (code in 'a'.code..'z'.code) code - 'a'.code + 'A'.code else code
+        registers.set(0, if (screen.isKeyDown(keyCode)) 1 else 0)
+    }
+
+    private fun playSound() {
+        val path = readCString(registers.get(0))
+        val loop = registers.get(1) != 0
+        val volume = registers.get(2)
+        registers.set(0, host.playSound(path, loop, volume))
     }
 
     /**
@@ -187,6 +207,7 @@ class ARMv7ServiceExecutor(
         const val PRINT_CHAR = 11
         const val READ_CHAR = 12
         const val TIME_MS = 30
+        const val MIDI_NOTE = 31
         const val SLEEP = 32
         const val RANDOM_RANGE = 42
 
@@ -197,6 +218,10 @@ class ARMv7ServiceExecutor(
         const val SPRITE_SET = 114
         const val TEXT_SET = 115
         const val PRESENT = 116
+        const val KEY_DOWN = 120
+
+        const val SOUND_PLAY = 130
+        const val SOUND_STOP = 131
 
         const val STDIN = 0
         const val STDOUT = 1

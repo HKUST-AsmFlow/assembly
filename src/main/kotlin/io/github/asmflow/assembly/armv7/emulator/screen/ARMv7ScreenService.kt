@@ -12,9 +12,14 @@ interface ARMv7ScreenService : ARMv7ScreenHandler {
     val currentFrame: ScreenFrame
 
     /**
-     * Clears the scene, image cache and sprites, then publishes a blank frame.
+     * Clears the scene, image cache, sprites and keys, then publishes a blank frame.
      */
     fun reset()
+
+    /** Key events from the screen tool window. Called on the EDT. */
+    fun keyPressed(keyCode: Int)
+    fun keyReleased(keyCode: Int)
+    fun releaseAllKeys()
 }
 
 interface ARMv7ScreenNotifier {

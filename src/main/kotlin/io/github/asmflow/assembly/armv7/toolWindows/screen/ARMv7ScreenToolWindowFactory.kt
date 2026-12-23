@@ -11,13 +11,20 @@ import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenService
 import io.github.asmflow.assembly.armv7.emulator.screen.ScreenFrame
 
 class ARMv7ScreenToolWindowFactory : ToolWindowFactory {
+    /**
+     * Pops the window out by default. Ignored once the user has their own saved layout for it.
+     */
+    override fun init(toolWindow: ToolWindow) {
+        toolWindow.setDefaultState(null, ToolWindowType.WINDOWED, null)
+    }
+
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
         val service = project.getService(ARMv7ScreenService::class.java)
-        val screenView = ARMv7ScreenToolWindow()
+        val screenView = ARMv7ScreenToolWindow(service)
         val contentManager = toolWindow.contentManager
-        contentManager.addContent(
-            contentManager.factory.createContent(screenView.getContent(), null, false),
-        )
+        val content = contentManager.factory.createContent(screenView.getContent(), null, false)
+        content.preferredFocusableComponent = screenView.getFocusComponent()
+        contentManager.addContent(content)
 
         project.messageBus.connect(toolWindow.disposable)
             .subscribe(ARMv7ScreenNotifier.ARMv7_SCREEN_TOPIC, object : ARMv7ScreenNotifier {

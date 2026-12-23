@@ -9,7 +9,7 @@
 @   - the title at the top left, and "hi" riding above the moving arrow
 @ The last frame replaces the title with "done" and removes "hi".
 @
-@ The console should show: image_load: image file does not exist: screen/missing.png
+@ The console should show: image_load: file does not exist: screen/missing.png
 @ Each check adds 1 to r5 when it passes, and the program exits with r5.
 @ Expected: exit code 8.
 

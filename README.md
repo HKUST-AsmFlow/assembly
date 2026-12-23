@@ -72,7 +72,7 @@ Time and random
 - [x] 42 random_range: r0 = upper bound, returns a random number in [0, r0)
 
 Screen (320×240, origin at the top left)
-`image_load` resolves paths inside the project directory only. Handles, sprite ids and text slots are zero-based; `-1` means failure. `present` publishes a frame to the screen tool window.
+`image_load` resolves paths inside the project directory only. Handles, sprite ids and text slots are zero-based; `-1` means failure. `present` publishes a frame to the Screen tool window, which opens on the program's first `present`.
 - [x] 110 image_load: r0 = path (PNG/JPG), returns a handle or -1; loading the same path again returns the same handle
 - [x] 111 set_background: r0 = image handle, stretched to fill the screen
 - [x] 112 sprite_create: returns a sprite id; the sprite is invisible until `sprite_set`
@@ -82,9 +82,13 @@ Screen (320×240, origin at the top left)
 - [x] 116 present: draws the frame (background, then sprites, then text)
 
 Input
-- [ ] 120 key_down: r0 = key code, returns 1 if the key is held or was pressed since the last `present`, else 0
+The Screen tool window takes the keyboard on the program's first `present`. If you click elsewhere, click it again to give the keyboard back.
+- [x] 120 key_down: r0 = key code, returns 1 if the key is held or was pressed since the last `present`, else 0
 
-Sound
-- [ ] 31 midi_note: r0 = pitch, r1 = duration in ms, r2 = instrument, r3 = volume
-- [ ] 130 sound_play: r0 = WAV path, r1 = loop flag, r2 = volume (0-100), returns a handle or -1
-- [ ] 131 sound_stop: r0 = handle
+Key codes: letters and digits are their ASCII codes (`#'X'`), Enter = 10, Shift = 16, Space = 32, Left = 37, Up = 38, Right = 39, Down = 40.
+
+Sound (stops when the program ends)
+`sound_play` resolves paths like `image_load`. Playing a file again restarts it and returns the same handle.
+- [x] 31 midi_note: r0 = pitch, r1 = duration in ms, r2 = instrument, r3 = volume (all but the duration are 0-127); returns immediately
+- [x] 130 sound_play: r0 = WAV path, r1 = loop flag, r2 = volume (0-100), returns a handle or -1
+- [x] 131 sound_stop: r0 = handle, returns 0, or -1 if the handle is unknown
