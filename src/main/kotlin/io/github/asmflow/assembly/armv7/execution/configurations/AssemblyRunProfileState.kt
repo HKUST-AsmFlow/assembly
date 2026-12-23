@@ -75,7 +75,8 @@ class AssemblyRunProfileState(
                             }
                             sound.use {
                                 val host = IDEAProcessSyscallHandler(this, consoleInput, emulatorService, sound)
-                                exitCode = emulatorService.run(result.unwrap(), host, screenService)
+                                val screen = screenWindow.openOnFirstPresent(this, screenService)
+                                exitCode = emulatorService.run(result.unwrap(), host, screen)
                             }
                         } else {
                             val messages = ApplicationManager.getApplication().runReadAction<List<String>> {
@@ -93,7 +94,6 @@ class AssemblyRunProfileState(
             },
             processInput = consoleInput.asOutputStream(),
         )
-        screenWindow.runStarted(processHandler)
         processHandler.addProcessListener(object : ProcessListener {
             override fun processTerminated(event: ProcessEvent) = screenWindow.runEnded(processHandler)
         })

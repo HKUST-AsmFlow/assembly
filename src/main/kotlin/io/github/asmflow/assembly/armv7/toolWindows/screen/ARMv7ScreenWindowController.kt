@@ -6,28 +6,47 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.ToolWindowType
+import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenHandler
 
 /**
- * Opens the screen tool window when a run starts, and closes it when the run ends if it is popped
- * out. A docked window stays open and keeps showing the last frame.
+ * Opens the screen tool window when a run first calls `present`, and closes it when the run ends if
+ * it is popped out. A docked window stays open and keeps showing the last frame.
  */
 @Service(Service.Level.PROJECT)
 class ARMv7ScreenWindowController(private val project: Project) {
-    /** The run the window belongs to. Only used on the EDT. */
+    /** The run that last opened the window. Only used on the EDT. */
     private var currentRun: ProcessHandler? = null
 
     /**
-     * Must be called on the EDT.
+     * Wraps [screen] so that the first `present` of [run] opens the window.
      */
-    fun runStarted(run: ProcessHandler) {
-        currentRun = run
-        screenWindow()?.show()
-    }
+    fun openOnFirstPresent(run: ProcessHandler, screen: ARMv7ScreenHandler): ARMv7ScreenHandler =
+        object : ARMv7ScreenHandler by screen {
+            private var presented = false
+
+            override fun present(): Int {
+                val result = screen.present()
+                if (!presented) {
+                    presented = true
+                    onEdt { open(run) }
+                }
+                return result
+            }
+        }
 
     /**
      * Safe to call from any thread.
      */
     fun runEnded(run: ProcessHandler) = onEdt { closeIfPoppedOut(run) }
+
+    private fun open(run: ProcessHandler) {
+        val window = screenWindow() ?: return
+        // The run may already be over, and then nothing would close a popped-out window
+        if (run.isProcessTerminated && isPoppedOut(window)) return
+
+        currentRun = run
+        window.show()
+    }
 
     private fun closeIfPoppedOut(run: ProcessHandler) {
         // After a quick rerun the window already belongs to the new run

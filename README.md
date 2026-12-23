@@ -72,7 +72,7 @@ Time and random
 - [x] 42 random_range: r0 = upper bound, returns a random number in [0, r0)
 
 Screen (320×240, origin at the top left)
-`image_load` resolves paths inside the project directory only. Handles, sprite ids and text slots are zero-based; `-1` means failure. `present` publishes a frame to the screen tool window.
+`image_load` resolves paths inside the project directory only. Handles, sprite ids and text slots are zero-based; `-1` means failure. `present` publishes a frame to the Screen tool window, which opens on the program's first `present`.
 - [x] 110 image_load: r0 = path (PNG/JPG), returns a handle or -1; loading the same path again returns the same handle
 - [x] 111 set_background: r0 = image handle, stretched to fill the screen
 - [x] 112 sprite_create: returns a sprite id; the sprite is invisible until `sprite_set`
