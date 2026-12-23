@@ -1,0 +1,148 @@
+@ Input and sound services: key_down (120), midi_note (31), sound_play (130) and sound_stop (131).
+@
+@ Open src/test/resources/armv7 as the project: file paths resolve against the project root.
+@ Click the Screen tool window to give it the keyboard, then:
+@   - Left / Right move the arrow while held, and it points the way it moves
+@   - Space plays the jump sound over the looping music
+@   - Z plays a piano note
+@   - X exits, which stops the music
+@
+@ The console should show: sound_play: file does not exist: sound/missing.wav
+@ Each check adds 1 to r5 when it passes, and the program exits with r5.
+@ Expected: exit code 6.
+
+.data
+arrow_path: .asciz "screen/arrow.png"
+loop_path:  .asciz "sound/loop.wav"
+jump_path:  .asciz "sound/jump.wav"
+bad_path:   .asciz "sound/missing.wav"
+help:       .asciz "arrows, Space, Z, X = exit"
+
+.text
+.global main
+main:
+  mov r5, #0
+
+  @ sound_play: a missing file gives -1
+  ldr r0, =bad_path
+  mov r1, #0
+  mov r2, #100
+  svc #130                  @ prints the sound_play error to the console
+  cmn r0, #1
+  addeq r5, r5, #1          @ check 1: returns -1
+
+  @ Handles are zero-based, and playing a file again gives the same handle
+  ldr r0, =loop_path
+  mov r1, #1                @ loop
+  mov r2, #40
+  svc #130
+  cmp r0, #0
+  addeq r5, r5, #1          @ check 2: first handle is 0
+  ldr r0, =loop_path
+  mov r1, #1
+  mov r2, #40
+  svc #130
+  cmp r0, #0
+  addeq r5, r5, #1          @ check 3: still 0
+
+  @ sound_stop
+  mov r0, #0
+  svc #131
+  cmp r0, #0
+  addeq r5, r5, #1          @ check 4: returns 0
+  mov r0, #9
+  svc #131
+  cmn r0, #1
+  addeq r5, r5, #1          @ check 5: an unknown handle gives -1
+
+  @ key_down
+  mov r0, #'q'
+  svc #120
+  cmp r0, #0
+  addeq r5, r5, #1          @ check 6: a key that is not pressed gives 0
+
+  @ Scene: the arrow and the help text, with the music looping
+  ldr r0, =arrow_path
+  svc #110
+  mov r11, r0               @ r11 = arrow handle
+  svc #112                  @ sprite 0
+  mov r0, #0
+  mov r1, #4
+  mov r2, #4
+  ldr r3, =help
+  svc #115
+  ldr r0, =loop_path
+  mov r1, #1
+  mov r2, #40
+  svc #130
+
+  mov r4, #148              @ r4 = x
+  mov r6, #0                @ r6 = sprite flags (1 = facing left)
+  mov r8, #0                @ r8 = Space in the previous frame
+  mov r9, #0                @ r9 = Z in the previous frame
+
+frame:
+  mov r0, #37               @ Left
+  svc #120
+  cmp r0, #1
+  subeq r4, r4, #2
+  moveq r6, #1
+
+  mov r0, #39               @ Right
+  svc #120
+  cmp r0, #1
+  addeq r4, r4, #2
+  moveq r6, #0
+
+  @ Space and Z act once per press: down now, and not in the previous frame
+  mov r0, #32
+  svc #120
+  mov r10, r0
+  cmp r10, r8
+  blgt jump
+  mov r8, r10
+
+  mov r0, #'z'
+  svc #120
+  mov r10, r0
+  cmp r10, r9
+  blgt note
+  mov r9, r10
+
+  mov r0, #'X'
+  svc #120
+  cmp r0, #1
+  beq exit
+
+  mov r0, #0
+  mov r1, r4
+  mov r2, #108
+  svc #113
+  mov r0, #0
+  mov r1, r11
+  mov r2, r6
+  svc #114
+  svc #116                  @ present
+  mov r0, #16
+  svc #32                   @ sleep 16 ms
+  b frame
+
+jump:
+  ldr r0, =jump_path
+  mov r1, #0
+  mov r2, #100
+  svc #130
+  bx lr
+
+note:
+  mov r0, #60               @ middle C
+  mov r1, #500              @ 500 ms
+  mov r2, #0                @ piano
+  mov r3, #100
+  svc #31
+  bx lr
+
+exit:
+  mov r0, r5
+  mov r7, #1
+  svc #0                    @ exit(6)

@@ -18,7 +18,9 @@ import io.github.asmflow.assembly.armv7.assembler.AssembledProgram
 import io.github.asmflow.assembly.armv7.emulator.ARMv7EmulatorService
 import io.github.asmflow.assembly.armv7.emulator.ConsoleInputBuffer
 import io.github.asmflow.assembly.armv7.emulator.IDEAProcessSyscallHandler
+import io.github.asmflow.assembly.armv7.emulator.ProjectFileResolver
 import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenService
+import io.github.asmflow.assembly.armv7.emulator.sound.SoundPlayer
 import io.github.asmflow.assembly.armv7.toolWindows.register.ARMv7RegisterViewToolWindowFactory
 import io.github.asmflow.assembly.armv7.toolWindows.screen.ARMv7ScreenToolWindowFactory
 import io.github.asmflow.assembly.armv7.assembler.AssemblerError
@@ -72,8 +74,13 @@ class AssemblyRunProfileState(
                         }
 
                         if (!result.isErr()) {
-                            val host = IDEAProcessSyscallHandler(this, consoleInput, emulatorService)
-                            exitCode = emulatorService.run(result.unwrap(), host, screenService)
+                            val sound = SoundPlayer(ProjectFileResolver(environment.project)) {
+                                notifyTextAvailable("$it\n", ProcessOutputTypes.STDERR)
+                            }
+                            sound.use {
+                                val host = IDEAProcessSyscallHandler(this, consoleInput, emulatorService, sound)
+                                exitCode = emulatorService.run(result.unwrap(), host, screenService)
+                            }
                         } else {
                             val messages = ApplicationManager.getApplication().runReadAction<List<String>> {
                                 result.unwrapErr().map { formatAssemblerError(scriptVirtualFile.name, it) }
