@@ -28,6 +28,17 @@ interface ARMv7EmulatorService {
     ): Int
 
     /**
+     * Creates a handle for a debug run without starting it. The caller resets the screen and
+     * invokes [ARMv7DebugHandle.run] on an emulation thread.
+     */
+    fun createDebugHandle(
+        program: AssembledProgram,
+        host: ARMv7SyscallHandler = ARMv7SyscallHandler.None,
+        screen: ARMv7ScreenHandler = ARMv7ScreenHandler.None,
+        onPaused: (EmulatorSnapshot) -> Unit,
+    ): ARMv7DebugHandle
+
+    /**
      * Requests that the active run stops. Safe to call from any thread.
      */
     fun stop()
