@@ -9,6 +9,7 @@ class AssemblerContext {
 
     val text = mutableListOf<Int>()
     val data = mutableListOf<Byte>()
+    val sourceLines = mutableListOf<Int>()
 
     fun advanceData(bytes: Int) {
         dataOffsetBytes += bytes
@@ -27,5 +28,6 @@ class AssemblerContext {
         section = ProgramSection.Text
         dataOffsetBytes = 0
         textOffsetWords = 0
+        sourceLines.clear()
     }
 }
