@@ -263,7 +263,10 @@ class ARMv7Assembler(console: ConsoleView) : Assembler(console) {
                 )
             }
 
+            val sourceLine = instruction.containingFile.viewProvider.document
+                ?.getLineNumber(instruction.textOffset) ?: -1
             ctx.text.addAll(encoded)
+            repeat(encoded.size) { ctx.sourceLines.add(sourceLine) }
         }
 
         val words = if (encoder is ARMv7PseudoEncoder) encoder.expandsTo else 1
@@ -288,11 +291,15 @@ class ARMv7Assembler(console: ConsoleView) : Assembler(console) {
         if (errors.isNotEmpty())
             return Err(errors)
 
+        val sourceLines = IntArray(context.text.size) { index ->
+            context.sourceLines.getOrElse(index) { -1 }
+        }
         return Ok(
             AssembledProgram(
                 context.text,
                 context.data.toByteArray(),
                 context.symbols,
+                sourceLines,
             )
         )
     }
