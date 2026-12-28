@@ -9,24 +9,29 @@ import com.intellij.execution.process.ProcessListener
 import com.intellij.execution.process.ProcessOutputTypes
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.execution.runners.ProgramRunner
+import com.intellij.execution.ui.ConsoleView
 import com.intellij.execution.ui.ConsoleViewContentType
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.text.StringUtil
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import io.github.asmflow.assembly.armv7.assembler.ARMv7Assembler
+import io.github.asmflow.assembly.armv7.assembler.AssemblerError
 import io.github.asmflow.assembly.armv7.assembler.AssembledProgram
+import io.github.asmflow.assembly.armv7.assembler.AssemblerResult
 import io.github.asmflow.assembly.armv7.emulator.ARMv7EmulatorService
+import io.github.asmflow.assembly.armv7.emulator.ARMv7SyscallHandler
 import io.github.asmflow.assembly.armv7.emulator.ConsoleInputBuffer
 import io.github.asmflow.assembly.armv7.emulator.IDEAProcessSyscallHandler
 import io.github.asmflow.assembly.armv7.emulator.ProjectFileResolver
+import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenHandler
 import io.github.asmflow.assembly.armv7.emulator.screen.ARMv7ScreenService
 import io.github.asmflow.assembly.armv7.emulator.sound.SoundPlayer
 import io.github.asmflow.assembly.armv7.toolWindows.register.ARMv7RegisterViewToolWindowFactory
 import io.github.asmflow.assembly.armv7.toolWindows.screen.ARMv7ScreenWindowController
-import io.github.asmflow.assembly.armv7.assembler.AssemblerError
-import io.github.asmflow.assembly.armv7.assembler.AssemblerResult
 import io.github.asmflow.assembly.armv7.execution.AssemblyExecutionResult
 import io.github.asmflow.assembly.armv7.execution.process.AssemblyEmulatorProcessHandler
 import io.github.asmflow.assembly.armv7.util.functional.toOption
@@ -38,12 +43,69 @@ class AssemblyRunProfileState(
 ) : RunProfileState {
     val consoleBuilder = TextConsoleBuilderFactory.getInstance().createBuilder(environment.project)
 
-    override fun execute(executor: Executor, runner: ProgramRunner<*>): ExecutionResult {
+    fun resolveScriptVirtualFile(): VirtualFile {
         val path = config.getScriptPath()
-        val scriptVirtualFile = VirtualFileManager.getInstance().findFileByNioPath(Paths.get(path!!))!!
-        val psiFile = PsiManager.getInstance(environment.project).findFile(scriptVirtualFile) ?: throw RuntimeException(
+        return VirtualFileManager.getInstance().findFileByNioPath(Paths.get(path!!))!!
+    }
+
+    fun resolvePsiFile(): PsiFile {
+        val scriptVirtualFile = resolveScriptVirtualFile()
+        return PsiManager.getInstance(environment.project).findFile(scriptVirtualFile) ?: throw RuntimeException(
             "Cannot find PSI file"
         )
+    }
+
+    fun assemble(
+        psiFile: PsiFile,
+        console: ConsoleView,
+    ): AssemblerResult<AssembledProgram, List<AssemblerError>> =
+        ApplicationManager.getApplication().runReadAction<AssemblerResult<AssembledProgram, List<AssemblerError>>> {
+            ARMv7Assembler(console).assemble(listOf(psiFile))
+        }
+
+    fun formatAssemblerErrors(fileName: String, errors: List<AssemblerError>): List<String> =
+        ApplicationManager.getApplication().runReadAction<List<String>> {
+            errors.map { formatAssemblerError(fileName, it) }
+        }
+
+    /**
+     * Assembles [psiFile] and invokes [execute] with the shared screen, sound and syscall setup.
+     * Assembler errors are reported to [processHandler] and yield exit code 1.
+     */
+    fun assembleAndExecute(
+        psiFile: PsiFile,
+        scriptFileName: String,
+        console: ConsoleView,
+        processHandler: AssemblyEmulatorProcessHandler,
+        consoleInput: ConsoleInputBuffer,
+        emulatorService: ARMv7EmulatorService,
+        screenService: ARMv7ScreenService,
+        screenWindow: ARMv7ScreenWindowController,
+        execute: (AssembledProgram, ARMv7SyscallHandler, ARMv7ScreenHandler) -> Int,
+    ): Int {
+        val result = assemble(psiFile, console)
+        if (result.isErr()) {
+            val messages = formatAssemblerErrors(scriptFileName, result.unwrapErr())
+            messages.forEach { processHandler.notifyTextAvailable(it, ProcessOutputTypes.STDERR) }
+            return 1
+        }
+
+        val program = result.unwrap()
+        screenService.reset()
+
+        val sound = SoundPlayer(ProjectFileResolver(environment.project)) {
+            processHandler.notifyTextAvailable("$it\n", ProcessOutputTypes.STDERR)
+        }
+        return sound.use {
+            val host = IDEAProcessSyscallHandler(processHandler, consoleInput, emulatorService, sound)
+            val screen = screenWindow.openOnFirstPresent(processHandler, screenService)
+            execute(program, host, screen)
+        }
+    }
+
+    override fun execute(executor: Executor, runner: ProgramRunner<*>): ExecutionResult {
+        val scriptVirtualFile = resolveScriptVirtualFile()
+        val psiFile = resolvePsiFile()
 
         val toolWindow = ToolWindowManager.getInstance(environment.project).getToolWindow(
             ARMv7RegisterViewToolWindowFactory.TOOL_WINDOW_ID
@@ -61,31 +123,17 @@ class AssemblyRunProfileState(
         val consoleInput = ConsoleInputBuffer()
         val processHandler = AssemblyEmulatorProcessHandler(
             runEmulation = {
-                when (config.getEmulatorFlavour()) {
-                    AssemblyRunConfigurationOptions.EmulatorFlavour.ARMv7 -> {
-                        screenService.reset()
-                        val assembler = ARMv7Assembler(console)
-                        val result = ApplicationManager.getApplication().runReadAction<AssemblerResult<AssembledProgram, List<AssemblerError>>> {
-                            return@runReadAction assembler.assemble(listOf(psiFile))
-                        }
-
-                        if (!result.isErr()) {
-                            val sound = SoundPlayer(ProjectFileResolver(environment.project)) {
-                                notifyTextAvailable("$it\n", ProcessOutputTypes.STDERR)
-                            }
-                            sound.use {
-                                val host = IDEAProcessSyscallHandler(this, consoleInput, emulatorService, sound)
-                                val screen = screenWindow.openOnFirstPresent(this, screenService)
-                                exitCode = emulatorService.run(result.unwrap(), host, screen)
-                            }
-                        } else {
-                            val messages = ApplicationManager.getApplication().runReadAction<List<String>> {
-                                result.unwrapErr().map { formatAssemblerError(scriptVirtualFile.name, it) }
-                            }
-                            messages.forEach { notifyTextAvailable(it, ProcessOutputTypes.STDERR) }
-                            exitCode = 1
-                        }
-                    }
+                exitCode = assembleAndExecute(
+                    psiFile = psiFile,
+                    scriptFileName = scriptVirtualFile.name,
+                    console = console,
+                    processHandler = this,
+                    consoleInput = consoleInput,
+                    emulatorService = emulatorService,
+                    screenService = screenService,
+                    screenWindow = screenWindow,
+                ) { program, host, screen ->
+                    emulatorService.run(program, host, screen)
                 }
             },
             stopEmulation = {
