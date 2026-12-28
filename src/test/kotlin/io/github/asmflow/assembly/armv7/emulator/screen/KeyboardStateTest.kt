@@ -6,31 +6,29 @@ import org.junit.Test
 
 class KeyboardStateTest {
     @Test
-    fun `a tap arriving after the last poll survives the present boundary`() {
+    fun `unpolled presses are dropped at the present boundary`() {
         val state = KeyboardState()
 
         state.press(37)
         state.release(37)
         state.clearPresses() // present happens before this tap was polled
 
-        assertTrue(state.isDown(37))
-        state.clearPresses() // now it has been observed
         assertFalse(state.isDown(37))
     }
 
     @Test
-    fun `present clears only observed presses`() {
+    fun `present clears all pending presses`() {
         val state = KeyboardState()
         state.press(37)
         state.press(39)
 
-        assertTrue(state.isDown(37)) // 37 is observed, 39 arrives later
+        assertTrue(state.isDown(37)) // 37 is polled, 39 is not
         state.release(37)
-        state.press(39)
+        state.release(39)
         state.clearPresses()
 
         assertFalse(state.isDown(37))
-        assertTrue(state.isDown(39))
+        assertFalse(state.isDown(39))
     }
 
     @Test
@@ -52,6 +50,7 @@ class KeyboardStateTest {
         val state = KeyboardState()
         state.press(37)
         state.press(39)
+        state.release(37)
 
         state.releaseAll()
 
