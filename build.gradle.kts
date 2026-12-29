@@ -27,7 +27,8 @@ repositories {
 
 dependencies {
     intellijPlatform {
-        intellijIdea("2025.3.2")
+        intellijIdea("2026.3.2")
+        bundledModule("intellij.platform.debugger")
         testFramework(TestFrameworkType.Platform)
     }
 
@@ -37,7 +38,7 @@ dependencies {
 intellijPlatform {
     pluginConfiguration {
         ideaVersion {
-            sinceBuild.set("253")
+            sinceBuild.set("263")
         }
 
         changeNotes.set("Initial version")
@@ -66,8 +67,8 @@ tasks {
     withType<JavaCompile> {
         dependsOn(generateLexer, generateParser)
 
-        sourceCompatibility = "21"
-        targetCompatibility = "21"
+        sourceCompatibility = "25"
+        targetCompatibility = "25"
     }
 
     withType<KotlinCompile> {
@@ -77,7 +78,7 @@ tasks {
 
 kotlin {
     compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_21)
+        jvmTarget.set(JvmTarget.JVM_25)
     }
 
     sourceSets {
