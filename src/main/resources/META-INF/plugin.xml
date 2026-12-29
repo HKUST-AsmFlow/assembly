@@ -7,6 +7,7 @@
 
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.lang</depends>
+    <depends>com.intellij.modules.xdebugger</depends>
 
     <resource-bundle>armv7.messages.AssemblyBundle</resource-bundle>
 
